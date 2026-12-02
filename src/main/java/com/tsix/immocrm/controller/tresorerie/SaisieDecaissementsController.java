@@ -84,7 +84,7 @@ public class SaisieDecaissementsController {
     @GetMapping("/referentiels")
     @Operation(summary = "Listes de choix et droits de la fiche d'écriture")
     @ApiResponse(responseCode = "200", description = "Types, sociétés, comptes, devise, statuts et droits.")
-    @ApiResponse(responseCode = "400", description = "module absent ou hors PRJ/BUY.", content = @Content)
+    @ApiResponse(responseCode = "400", description = "module absent ou hors PRJ/BUY/STL.", content = @Content)
     @ApiResponse(responseCode = "403", description = REFUS, content = @Content)
     public ReferentielsDecaissementDto referentiels(
             @Parameter(description = "PRJ, BUY ou STL.", example = "PRJ") @RequestParam ModuleTresorerie module) {
