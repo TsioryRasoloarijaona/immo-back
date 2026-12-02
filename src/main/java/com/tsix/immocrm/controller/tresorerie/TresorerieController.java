@@ -31,7 +31,7 @@ import java.util.UUID;
 public class TresorerieController {
 
     private static final String REFUS = "Droit OMRAN de l'écran absent.";
-    private static final String INVALIDE = "module absent ou hors PRJ/BUY, ou filtre mal formé.";
+    private static final String INVALIDE = "module absent ou hors PRJ/BUY/STL, ou filtre mal formé.";
 
     private final TresorerieService service;
 

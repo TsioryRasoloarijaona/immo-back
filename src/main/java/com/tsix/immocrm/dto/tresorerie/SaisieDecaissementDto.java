@@ -9,9 +9,9 @@ import java.time.LocalDate;
 import java.util.List;
 import java.util.UUID;
 
-@Schema(description = "Saisie d'un décaissement (règlement débit PRJ ou BUY), à la création comme à la modification.")
+@Schema(description = "Saisie d'un décaissement (règlement débit PRJ, BUY ou STL), à la création comme à la modification.")
 public record SaisieDecaissementDto(
-        @Schema(description = "PRJ ou BUY ; requis à la création, ignoré à la modification.") ModuleTresorerie module,
+        @Schema(description = "PRJ, BUY ou STL ; requis à la création, ignoré à la modification.") ModuleTresorerie module,
         @Schema(description = "Entité juridique (CfgCompany.PKey), habilitée ; requise.") UUID societeId,
         @Schema(description = "Date pièce (DocDate) ; absente = jour.", example = "2026-04-01") LocalDate dateDocument,
         @Schema(description = "Date échéance (EcheanceDate), ≥ date pièce ; absente = date pièce.", example = "2026-04-30")

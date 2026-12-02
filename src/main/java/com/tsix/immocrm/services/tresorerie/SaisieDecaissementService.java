@@ -49,7 +49,7 @@ import java.util.stream.Collectors;
 
 import static java.util.Objects.requireNonNullElse;
 
-/** Écriture d'un décaissement PRJ / BUY (FEATURE-n3bis-saisie-reglements.md §5) : tout contrôlé avant le 1er setter. */
+/** Écriture d'un décaissement PRJ / BUY / STL (FEATURE-n3bis-saisie-reglements.md §5) : tout contrôlé avant le 1er setter. */
 @Service
 @Transactional
 public class SaisieDecaissementService {

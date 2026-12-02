@@ -115,7 +115,7 @@ class RequetesTresorerie {
             + "s.TierId AS fournisseurId, s.TierPayerId AS payeurId, s.CfgLawyerId AS notaireId, "
             + "s.CfgTierOtherId AS tiersAutruiId, s.Code AS reference "
             + SOURCE_REGLEMENT + "WHERE s.PKey = :id "
-            + "AND mo.Code IN ('PRJ', 'BUY') AND ISNULL(s.IsCredit, 0) = 0 AND s.CfgCompanyId IN (:societes) "
+            + "AND mo.Code IN ('PRJ', 'BUY', 'STL') AND ISNULL(s.IsCredit, 0) = 0 AND s.CfgCompanyId IN (:societes) "
             + REGLEMENT_VISIBLE;
 
     private static final String LIGNES_FICHE = "SELECT " + COLONNES_PIECE + "FROM StlSettlementLine lv " + JOINTURES_PIECE

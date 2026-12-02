@@ -170,7 +170,7 @@ public class TresorerieService {
 
     private static void exigerModule(FiltresTresorerie filtres) {
         if (filtres.module() == null) {
-            throw new InvalidRequestException("Paramètre module obligatoire : PRJ ou BUY.");
+            throw new InvalidRequestException("Paramètre module obligatoire : PRJ, BUY ou STL.");
         }
     }
 
