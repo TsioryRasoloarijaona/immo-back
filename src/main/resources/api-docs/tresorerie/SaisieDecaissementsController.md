@@ -2,7 +2,7 @@
 
 ## creer
 
-Crée un règlement débit (`IsCredit = 0`) du module PRJ ou BUY et ses affectations aux pièces d'achat
+Crée un règlement débit (`IsCredit = 0`) du module PRJ, BUY ou STL et ses affectations aux pièces d'achat
 (`StlSettlementLine.BuyDocumentId`). Exige la lecture de l'écran et `toolNew`. Ordre des refus : 404 (société, fournisseur,
 compte ou pièce inconnus ou invisibles) → 403 → 400 → 409. Montant brut du règlement (`AmountBase`) > 0 ; retenues à la
 source (`retenues`, lignes `StlDeduction`) : `AmountRS` = Σ des lignes, net `Amount = AmountBase − AmountRS`, `RsRatio =

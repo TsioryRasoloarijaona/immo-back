@@ -87,7 +87,7 @@ public class SaisieDecaissementsController {
     @ApiResponse(responseCode = "400", description = "module absent ou hors PRJ/BUY.", content = @Content)
     @ApiResponse(responseCode = "403", description = REFUS, content = @Content)
     public ReferentielsDecaissementDto referentiels(
-            @Parameter(description = "PRJ ou BUY.", example = "PRJ") @RequestParam ModuleTresorerie module) {
+            @Parameter(description = "PRJ, BUY ou STL.", example = "PRJ") @RequestParam ModuleTresorerie module) {
         return service.referentiels(module);
     }
 
@@ -98,7 +98,7 @@ public class SaisieDecaissementsController {
             content = @Content)
     @ApiResponse(responseCode = "403", description = REFUS, content = @Content)
     public List<PieceAAffecterDto> piecesAAffecter(
-            @Parameter(description = "PRJ ou BUY.", example = "PRJ") @RequestParam ModuleTresorerie module,
+            @Parameter(description = "PRJ, BUY ou STL.", example = "PRJ") @RequestParam ModuleTresorerie module,
             @Parameter(description = "Fournisseur du règlement (CfgTier.PKey).") @RequestParam UUID fournisseurId,
             @Parameter(description = "Société du règlement (CfgCompany.PKey).") @RequestParam UUID societeId,
             @Parameter(description = "Règlement modifié : ses propres lignes ne comptent pas dans le réglé.")

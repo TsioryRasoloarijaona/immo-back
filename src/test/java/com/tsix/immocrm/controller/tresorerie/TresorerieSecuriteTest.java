@@ -145,12 +145,12 @@ class TresorerieSecuriteTest {
         });
     }
 
-    // ------------------------------------------------------------------ R4 : module obligatoire, PRJ | BUY
+    // ------------------------------------------------------------------ R4 : module obligatoire, PRJ | BUY | STL
 
     @ParameterizedTest(name = "{0} {1} module={2}")
     @CsvSource({
             "/api/tresorerie/decaissements, '', ''",
-            "/api/tresorerie/decaissements, '', STL",
+            "/api/tresorerie/decaissements, '', RNT",
             "/api/tresorerie/affectations, DEBIT, ''",
             "/api/tresorerie/affectations, DEBIT, COM",
             "/api/tresorerie/recettes/factures, '', ''",

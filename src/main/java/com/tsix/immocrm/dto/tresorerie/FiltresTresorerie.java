@@ -63,8 +63,8 @@ public record FiltresTresorerie(
         taille = taille == null ? TAILLE_PAR_DEFAUT : Math.clamp(taille, 1, TAILLE_MAX);
     }
 
-    /** Module OMRAN ({@code AdmModule.Code}) des écrans Projet et Achat. */
-    public enum ModuleTresorerie { PRJ, BUY }
+    /** Module OMRAN ({@code AdmModule.Code}) des écrans Projet, Achat et Trésorerie. */
+    public enum ModuleTresorerie { PRJ, BUY, STL }
 
     /** Date du filtre de période ({@code StlSettlementViewFilter.GetDatesAffectationFilter}). */
     public enum DateTresorerie { PIECE, ECHEANCE, POINTAGE, POINTAGE_REPORTE }
