@@ -192,7 +192,7 @@ public class BilansProjetService {
         var g = c.general();
         return new BigDecimal[]{ZERO, v.apply(g.estimationBase()), v.apply(g.estimationConfidentielle()),
                 v.apply(g.marche()), v.apply(g.marcheAjuste()).multiply(ratio), ttc ? c.previsionTTC() : c.previsionHT(),
-                v.apply(c.coutPrevisionnel().total()).multiply(ratio), v.apply(c.coutReel().total()).multiply(ratio)};
+                v.apply(c.coutTotalBilan()).multiply(ratio), v.apply(c.coutReel().total()).multiply(ratio)};
     }
 
     static void ajouter(Map<UUID, BigDecimal[]> parCategorie, UUID categorie, int colonne, BigDecimal montant,
