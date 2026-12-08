@@ -181,10 +181,13 @@ public class RequetesDocumentsAchat {
             + "WHERE l.StlSettlementId = s.PKey AND p.BuyOrderId = :id "
             + "AND (p.ReferenceType = 'ORDER_ADVANCE' OR p.DocType = 'INVOICE')) ORDER BY s.DocDate, s.Code";
 
-    /** Règlements de la facture ∪ ceux de l'avance (DOCUMENT_TO_PAY) de son BC : SQL du rapport OMRAN « Paiement Approuvé ». */
-    private static final String REGLEMENTS_IMPRIMES = "SELECT COALESCE(s.SettlementDate, s.EcheanceDate) AS DateReglement, "
+    private static final String REGLEMENTS_PIECE = "SELECT COALESCE(s.SettlementDate, s.EcheanceDate) AS DateReglement, "
             + "s.Description, s.AmountBase, l.Amount FROM StlSettlementLine l "
-            + "JOIN StlSettlement s ON s.PKey = l.StlSettlementId WHERE l.BuyDocumentId = :id UNION ALL "
+            + "JOIN StlSettlement s ON s.PKey = l.StlSettlementId WHERE l.BuyDocumentId = :id";
+    private static final String REGLEMENTS_PIECE_TRIES = REGLEMENTS_PIECE + " ORDER BY DateReglement";
+
+    /** Règlements de la facture ∪ ceux de l'avance (DOCUMENT_TO_PAY) de son BC : SQL du rapport OMRAN « Paiement Approuvé ». */
+    private static final String REGLEMENTS_IMPRIMES = REGLEMENTS_PIECE + " UNION ALL "
             + "SELECT COALESCE(s.SettlementDate, s.EcheanceDate), CONCAT(s.Description, ' (avance B.C.)'), s.AmountBase, "
             + "l.Amount FROM StlSettlementLine l JOIN StlSettlement s ON s.PKey = l.StlSettlementId "
             + "JOIN BuyDocument dtp ON dtp.PKey = l.BuyDocumentId AND dtp.DocType = 'DOCUMENT_TO_PAY' "
@@ -406,7 +409,16 @@ public class RequetesDocumentsAchat {
     }
 
     List<LigneReglementImprime> reglementsPaiementApprouve(UUID id) {
-        return jdbc.query(REGLEMENTS_IMPRIMES, Map.of(ID, id.toString()), (rs, n) -> new LigneReglementImprime(
+        return reglementsImprimes(REGLEMENTS_IMPRIMES, id);
+    }
+
+    /** Règlements de la pièce seule (avoir, pièce à payer) : sans l'union « avance B.C. » de la facture. */
+    List<LigneReglementImprime> reglementsPiece(UUID id) {
+        return reglementsImprimes(REGLEMENTS_PIECE_TRIES, id);
+    }
+
+    private List<LigneReglementImprime> reglementsImprimes(String sql, UUID id) {
+        return jdbc.query(sql, Map.of(ID, id.toString()), (rs, n) -> new LigneReglementImprime(
                 jour(rs, "DateReglement"), chaine(rs, DESCRIPTION), rs.getBigDecimal("AmountBase"),
                 rs.getBigDecimal(MONTANT)));
     }

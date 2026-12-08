@@ -130,6 +130,7 @@ class ImpressionsDocumentsAchatTest {
     @Test
     void r1_bonCommande_listeVide() throws Exception {
         UUID bc = piece("-BC", FixtureAchat.BON_COMMANDE);
+        fixture.poser(bc, "CfgTierTriggerId", compte.getCfgEmployee().getId());
 
         lister(bc, compte).andExpect(status().isOk()).andExpect(jsonPath("$", hasSize(0)));
     }
