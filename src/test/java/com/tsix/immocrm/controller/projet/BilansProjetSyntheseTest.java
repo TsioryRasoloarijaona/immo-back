@@ -16,6 +16,7 @@ import org.springframework.transaction.annotation.Transactional;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 
 import static com.tsix.immocrm.controller.projet.AppelsBilans.PROJETS;
@@ -49,6 +50,7 @@ class BilansProjetSyntheseTest {
 
     private static final String COMMERCIAL = "Commercial";
     private static final BigDecimal PRECISION = new BigDecimal("0.01");
+    private static final LocalDate DATE_PIECE = LocalDate.of(2026, 4, 1);
 
     @Autowired private MockMvc mockMvc;
     @Autowired private FixtureBilansProjet f;
@@ -59,11 +61,12 @@ class BilansProjetSyntheseTest {
     private UUID enfant1;
     private UUID enfant2;
     private UUID vide;
+    private String jeton;
 
     @BeforeEach
     void setUp() {
         appels = new AppelsBilans(mockMvc);
-        f.preparer();
+        jeton = f.preparer();
         projet = f.projet("BP", false);
         racine = f.categorie("Bilan racine", null, 2);
         enfant1 = f.categorie("Bilan enfant 1", racine, 1);
@@ -282,6 +285,94 @@ class BilansProjetSyntheseTest {
         SoftAssertions s = new SoftAssertions();
         attendre(s, r, categorie, MARCHE_AJUSTE, "1000");
         attendre(s, r, categorie, COUT_PREVISIONNEL, "600");
+        s.assertAll();
+    }
+
+    // ------------------------------------------------------------------ Coût prévisionnel = CostTotal (FEATURE-bilan-cout-total R1)
+
+    /** Lot multi « C1 » ventilé à 1 : estimation de base 50 HT, aucune commande (Marché ajusté 0), facture 240 TTC. */
+    private UUID lotMultiSansCommande(UUID p, UUID categorie) {
+        UUID lot = f.lot("C1", p, true);
+        f.ventiler(lot, categorie, "1");
+        f.estimationBase(lot, "50");
+        f.piece(lot, p, "F1", FixtureAchat.FACTURE, "240", DATE_PIECE, null);
+        return lot;
+    }
+
+    /** R1 lot multi, Marché ajusté 0 : CostTotal = estimation de base 50 HT / 60 TTC (ancienne formule : factures 200 / 240). */
+    @Test
+    void r1_t1_lotMulti_marcheAjusteNul_coutEgalEstimation_htEtTtc() throws Exception {
+        UUID p = f.projet("CT1", false);
+        UUID categorie = f.categorie("Bilan cout multi", null, 1);
+        lotMultiSansCommande(p, categorie);
+
+        Reponse ht = lire(p);
+        Reponse ttc = lire(p, TTC, "true");
+
+        SoftAssertions s = new SoftAssertions();
+        attendre(s, ht, categorie, COUT_PREVISIONNEL, "50");
+        attendre(s, ttc, categorie, COUT_PREVISIONNEL, "60");
+        s.assertAll();
+    }
+
+    /** R1 lot mono en cours : marché 1000 + dépassement 500 + extra 70 + fluctuations 30 = 1600 HT ; avenant 100 exclu. */
+    @Test
+    void r1_t2_lotMono_marchePlusDepassementExtraFluctuation_avenantExclu() throws Exception {
+        UUID p = f.projet("CT2", false);
+        UUID categorie = f.categorie("Bilan cout mono", null, 1);
+        UUID lot = f.lot("C2", p, false);
+        f.ventiler(lot, categorie, "1");
+        UUID lm = f.ligneDefinitive(lot, "M", "2", "500");
+        UUID d = f.decompte(lot, "D", "1570");
+        f.ligneDecompte(d, lm, "3", "500");
+        f.extra(d, "1", "70");
+        f.approEtFluctuations(d, "0", "30", null);
+        f.avenant(lot, "AV", "100");
+
+        Reponse ht = lire(p);
+        Reponse ttc = lire(p, TTC, "true");
+
+        SoftAssertions s = new SoftAssertions();
+        attendre(s, ht, categorie, COUT_PREVISIONNEL, "1600");
+        attendre(s, ttc, categorie, COUT_PREVISIONNEL, "1920");
+        s.assertAll();
+    }
+
+    /** R1 lot terminé : factures 600 + stock 50 + fluctuations 20 = 670 HT ; facture d'avenant et avoir hors coût. */
+    @Test
+    void r1_t3_lotTermine_facturesStockFluctuations_sansAvenantFactureNiAvoir() throws Exception {
+        UUID p = f.projet("CT3", false);
+        UUID categorie = f.categorie("Bilan cout termine", null, 1);
+        UUID lot = f.lotTermine("C3", p, false);
+        f.ventiler(lot, categorie, "1");
+        UUID fa = f.piece(lot, p, "F", FixtureAchat.FACTURE, "720", DATE_PIECE, null);
+        UUID d = f.decompte(lot, "D3", "0");
+        f.approEtFluctuations(d, "50", "20", fa);
+        UUID av = f.avenant(lot, "AV3", "200");
+        f.factureAvenant(lot, av, "FAV", "200");
+        f.piece(lot, p, "A", FixtureAchat.AVOIR, "120", DATE_PIECE, null);
+
+        Reponse ht = lire(p);
+        Reponse ttc = lire(p, TTC, "true");
+
+        SoftAssertions s = new SoftAssertions();
+        attendre(s, ht, categorie, COUT_PREVISIONNEL, "670");
+        attendre(s, ttc, categorie, COUT_PREVISIONNEL, "804");
+        s.assertAll();
+    }
+
+    /** R1 hors périmètre : la liste des lots garde son coût prévisionnel (factures 200 HT / 240 TTC pour le lot de T1). */
+    @Test
+    void r1_t4_listeDesLots_garde_ancienCoutPrevisionnel_lotMulti() throws Exception {
+        UUID p = f.projet("CT4", false);
+        UUID lot = lotMultiSansCommande(p, f.categorie("Bilan cout liste", null, 1));
+
+        Map<String, Object> ligne = new LotsPariteSupport(mockMvc)
+                .ligne(connecte(f.administrateur("t4" + jeton, p), "Administrateur"), lot, "BIL-C1-" + jeton);
+
+        SoftAssertions s = new SoftAssertions();
+        s.assertThat(LotsPariteSupport.nombre(ligne.get("coutPrevisionnelHT"))).isCloseTo(new BigDecimal("200"), within(PRECISION));
+        s.assertThat(LotsPariteSupport.nombre(ligne.get("coutPrevisionnelTTC"))).isCloseTo(new BigDecimal("240"), within(PRECISION));
         s.assertAll();
     }
 

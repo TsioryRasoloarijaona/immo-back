@@ -185,14 +185,14 @@ public class BilansProjetService {
         return parLot;
     }
 
-    /** Colonnes 2 à 8 d'un lot ; {@code CancelRatio} multiplie tout sauf le Marché (déjà appliqué aux estimations par general()). */
+    /** Colonnes 2 à 8 d'un lot ; {@code CancelRatio} multiplie tout sauf le Marché et CostTotal (déjà appliqué aux estimations par general()). */
     static BigDecimal[] colonnesLot(CalculLot c, boolean ttc) {
         Function<TrioDto, BigDecimal> v = ttc ? TrioDto::ttc : TrioDto::ht;
         BigDecimal ratio = c.ratioAnnulation();
         var g = c.general();
         return new BigDecimal[]{ZERO, v.apply(g.estimationBase()), v.apply(g.estimationConfidentielle()),
                 v.apply(g.marche()), v.apply(g.marcheAjuste()).multiply(ratio), ttc ? c.previsionTTC() : c.previsionHT(),
-                v.apply(c.coutPrevisionnel().total()).multiply(ratio), v.apply(c.coutReel().total()).multiply(ratio)};
+                v.apply(c.coutTotalBilan()), v.apply(c.coutReel().total()).multiply(ratio)};
     }
 
     static void ajouter(Map<UUID, BigDecimal[]> parCategorie, UUID categorie, int colonne, BigDecimal montant,

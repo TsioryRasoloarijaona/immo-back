@@ -104,6 +104,17 @@ public final class CalculLot {
                 nrr, s(PREV_REMB_PRORATA), s(REGUL), s(REGLE));
     }
 
+    /** {@code CostTotal} de {@code PrjMarketMonitoringView} (Bilan) ≠ {@link #coutPrevisionnel()} : voir FEATURE-bilan-cout-total.md R1. */
+    public TrioDto coutTotalBilan() {
+        if (d.termine()) {
+            return facturesTotal().trio();
+        }
+        if (marcheAjuste.ht().signum() == 0) {
+            return est.trio();
+        }
+        return marcheAjuste.plus(depassements).plus(supplementaires).plus(fluctuationsDecomptes).trio();
+    }
+
     /** {@code Position*} : factures − avoirs ; « Coût total » = {@code PositionTotal*} (binding OMRAN), pas {@code PositionHT}. */
     public ColonneCoutDto coutReel() {
         return colonne(new Lignes(facturesLignes().moins(avoirs), stockFactures.moins(stockAvoirs), depassementsFactures,

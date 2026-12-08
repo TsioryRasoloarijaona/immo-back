@@ -44,19 +44,21 @@ public class FixtureBilansProjet {
     private final FixtureAchat achat;
     private final FixtureBordereauxEcriture bordereaux;
     private final FixtureProjetConfig config;
+    private final FixtureLotFiche fiche;
 
     private String jeton;
     private UUID societe;
     private UUID fournisseur;
 
     public FixtureBilansProjet(EntityManager em, JdbcTemplate jdbc, FixtureLotsParite parite, FixtureAchat achat,
-                               FixtureBordereauxEcriture bordereaux, FixtureProjetConfig config) {
+                               FixtureBordereauxEcriture bordereaux, FixtureProjetConfig config, FixtureLotFiche fiche) {
         this.em = em;
         this.jdbc = jdbc;
         this.parite = parite;
         this.achat = achat;
         this.bordereaux = bordereaux;
         this.config = config;
+        this.fiche = fiche;
     }
 
     private void maj(String sql, Object... parametres) {
@@ -122,12 +124,57 @@ public class FixtureBilansProjet {
     }
 
     /** Décompte {@code PrjWorkingOut} du lot, montant HT (TTC = HT × 1,2), sans ligne (aucun dépassement). */
-    public void decompte(UUID lot, String code, String ht) {
+    public UUID decompte(UUID lot, String code, String ht) {
         BigDecimal h = new BigDecimal(ht);
+        UUID id = UUID.randomUUID();
         maj("""
                 INSERT INTO PrjWorkingOut (PKey, Code, Sorting, DocDate, PrjMarketId, AmountHT, AmountTTC)
-                VALUES (?, ?, 1, ?, ?, ?, ?)""", s(UUID.randomUUID()), code + "-" + jeton,
+                VALUES (?, ?, 1, ?, ?, ?, ?)""", s(id), code + "-" + jeton,
                 java.sql.Timestamp.valueOf(LocalDate.of(2026, 3, 1).atStartOfDay()), s(lot), h, h.multiply(TVA));
+        return id;
+    }
+
+    /** Ligne de décompte ({@code PrjWorkingOutLine}) sur une ligne de bordereau : au-delà de sa quantité = dépassement. */
+    public void ligneDecompte(UUID decompte, UUID ligneMarche, String quantite, String puHT) {
+        BigDecimal pu = new BigDecimal(puHT);
+        maj("""
+                INSERT INTO PrjWorkingOutLine (Pkey, Sorting, Code, Description, Unity, QuantityOrigin, Coefficient, Quantity,
+                    QuantityOld, UnitPriceHT, VatRatio, UnitPriceTTC, FODECRatio, PrjWorkingOutId, PrjMarketLineId)
+                VALUES (?, 1, N'1', N'Ligne 1', N'U', ?, 1, ?, 0, ?, 0.2, ?, 0, ?, ?)""",
+                s(UUID.randomUUID()), new BigDecimal(quantite), new BigDecimal(quantite), pu, pu.multiply(TVA), s(decompte),
+                s(ligneMarche));
+    }
+
+    /** Travail supplémentaire ({@code PrjWorkingOutLineExtra}), TVA 20 %, FODEC 0. */
+    public void extra(UUID decompte, String quantite, String puHT) {
+        BigDecimal pu = new BigDecimal(puHT);
+        maj("""
+                INSERT INTO PrjWorkingOutLineExtra (Pkey, Sorting, Description, Quantity, UnitPriceHT, VatRatio, UnitPriceTTC,
+                    FODECRatio, PrjWorkingOutId) VALUES (?, 1, N'Extra', ?, ?, 0.2, ?, 0, ?)""",
+                s(UUID.randomUUID()), new BigDecimal(quantite), pu, pu.multiply(TVA), s(decompte));
+    }
+
+    /** Appro et fluctuations du décompte (TTC = HT × 1,2) ; {@code facture} non nulle = décompte facturé. */
+    public void approEtFluctuations(UUID decompte, String stockHT, String fluctuationsHT, UUID facture) {
+        BigDecimal stock = new BigDecimal(stockHT);
+        BigDecimal fluctuations = new BigDecimal(fluctuationsHT);
+        maj("""
+                UPDATE PrjWorkingOut SET StockAmountToPayHT = ?, StockAmountToPay = ?, FluctuationsToPayHT = ?,
+                    FluctuationsToPay = ?, BuyDocumentId = ? WHERE PKey = ?""",
+                stock, stock.multiply(TVA), fluctuations, fluctuations.multiply(TVA), s(facture), s(decompte));
+    }
+
+    /** Avenant ({@code PrjClause}) du lot, TTC = HT × 1,2. */
+    public UUID avenant(UUID lot, String code, String ht) {
+        BigDecimal h = new BigDecimal(ht);
+        BigDecimal ttc = h.multiply(TVA);
+        return fiche.avenant(lot, code + "-" + jeton, ht, ttc.subtract(h).toPlainString(), ttc.toPlainString());
+    }
+
+    /** Facture d'avenant (genre {@code PrjInvoiceDebitMarketClause}) du lot, TTC = HT × 1,2. */
+    public UUID factureAvenant(UUID lot, UUID avenant, String code, String ht) {
+        fiche.entitesPiecesLot();
+        return fiche.factureAvenant(lot, avenant, code + "-" + jeton, ht, new BigDecimal(ht).multiply(TVA).toPlainString());
     }
 
     public void ventiler(UUID lot, UUID categorie, String taux) {
@@ -154,12 +201,14 @@ public class FixtureBilansProjet {
     }
 
     /** Colonne 5 : ligne {@code PrjMarketLine} (PU TTC = PU HT × 1,2). */
-    public void ligneDefinitive(UUID lot, String code, String quantite, String puHT) {
+    public UUID ligneDefinitive(UUID lot, String code, String quantite, String puHT) {
         BigDecimal pu = new BigDecimal(puHT);
+        UUID id = UUID.randomUUID();
         maj("""
                 INSERT INTO PrjMarketLine (PKey, Code, Description, PrjMarketId, Sorting, Unity, Quantity, UnitPriceHT,
                     VatRatio, UnitPriceTTC, FODECRatio, IsStock) VALUES (?, ?, ?, ?, 1, N'U', ?, ?, 0.2, ?, 0, 0)""",
-                s(UUID.randomUUID()), code, "Ligne " + code, s(lot), new BigDecimal(quantite), pu, pu.multiply(TVA));
+                s(id), code, "Ligne " + code, s(lot), new BigDecimal(quantite), pu, pu.multiply(TVA));
+        return id;
     }
 
     /** Pièce d'achat du lot : HT = TTC / 1,2 ; {@code statut} nul possible. */
@@ -225,6 +274,11 @@ public class FixtureBilansProjet {
         UUID projet = parite.projet(code + "-" + jeton, autre);
         maj("UPDATE PrjProject SET IsACommon = 0 WHERE PKey = ?", s(projet));
         return projet;
+    }
+
+    /** Administrateur habilité sur ces projets (liste des lots). */
+    public AdmUser administrateur(String code, UUID... projets) {
+        return parite.administrateur("bila." + code + "." + jeton, projets);
     }
 
     /** Compte à rôle propre portant le droit des Bilans (ou aucun droit), habilité sur la société du test et ces projets. */
