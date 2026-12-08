@@ -5,6 +5,10 @@ import com.tsix.immocrm.dto.achat.DocumentAchatDetailDto;
 import com.tsix.immocrm.exceptions.ConflictException;
 import com.tsix.immocrm.services.achat.document.PaiementApprouvePdfRenderer;
 import com.tsix.immocrm.services.droits.DroitsOmran;
+import org.springframework.http.ContentDisposition;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.MediaType;
+import org.springframework.http.ResponseEntity;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -35,6 +39,16 @@ public class PaiementApprouveService {
 
     /** PDF rendu et code de la pièce (nom du fichier). */
     public record Impression(String code, byte[] pdf) {
+
+        /** PDF inline nommé {@code <prefixe>-<code, / → ->.pdf}. */
+        public ResponseEntity<byte[]> reponse(String prefixe) {
+            return ResponseEntity.ok()
+                    .contentType(MediaType.APPLICATION_PDF)
+                    .header(HttpHeaders.CONTENT_DISPOSITION, ContentDisposition.inline()
+                            .filename(prefixe + "-" + code.replace('/', '-') + ".pdf").build().toString())
+                    .body(pdf);
+        }
+
         @Override
         public boolean equals(Object autre) {
             return autre instanceof Impression i && Objects.equals(code, i.code) && Arrays.equals(pdf, i.pdf);

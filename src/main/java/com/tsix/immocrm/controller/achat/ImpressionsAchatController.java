@@ -2,16 +2,12 @@ package com.tsix.immocrm.controller.achat;
 
 import com.tsix.immocrm.dto.achat.ImpressionDisponibleDto;
 import com.tsix.immocrm.services.achat.ImpressionsAchatService;
-import com.tsix.immocrm.services.achat.PaiementApprouveService.Impression;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.media.Content;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.responses.ApiResponses;
 import io.swagger.v3.oas.annotations.tags.Tag;
-import org.springframework.http.ContentDisposition;
-import org.springframework.http.HttpHeaders;
-import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -57,11 +53,6 @@ public class ImpressionsAchatController {
     public ResponseEntity<byte[]> imprimer(@Parameter(description = ID_PIECE) @PathVariable UUID id,
                                            @Parameter(description = "Code de l'impression (voir la liste).", example = "fiche")
                                            @PathVariable String code) {
-        Impression impression = impressions.imprimer(id, code);
-        return ResponseEntity.ok()
-                .contentType(MediaType.APPLICATION_PDF)
-                .header(HttpHeaders.CONTENT_DISPOSITION, ContentDisposition.inline()
-                        .filename(code + "-" + impression.code().replace('/', '-') + ".pdf").build().toString())
-                .body(impression.pdf());
+        return impressions.imprimer(id, code).reponse(code);
     }
 }
