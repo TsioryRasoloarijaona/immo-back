@@ -45,13 +45,13 @@ public class PaiementApprouveService {
             return ResponseEntity.ok()
                     .contentType(MediaType.APPLICATION_PDF)
                     .header(HttpHeaders.CONTENT_DISPOSITION, ContentDisposition.inline()
-                            .filename(prefixe + "-" + code.replace('/', '-') + ".pdf").build().toString())
+                            .filename(prefixe + "-" + Objects.requireNonNullElse(code, "").replace('/', '-') + ".pdf").build().toString())
                     .body(pdf);
         }
 
         @Override
         public boolean equals(Object autre) {
-            return autre instanceof Impression i && Objects.equals(code, i.code) && Arrays.equals(pdf, i.pdf);
+            return autre instanceof Impression(String c, byte[] p) && Objects.equals(code, c) && Arrays.equals(pdf, p);
         }
 
         @Override
