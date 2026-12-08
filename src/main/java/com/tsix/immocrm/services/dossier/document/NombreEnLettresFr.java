@@ -7,7 +7,7 @@ import java.math.RoundingMode;
  * Montant en toutes lettres, comme {@code DecimalToLiteral} des templates Stimulsoft (« cent mille
  * dirhams et cinquante centimes ») ; devise en dur plutôt que mapper deux {@code AdmParamsString}.
  */
-final class NombreEnLettresFr {
+public final class NombreEnLettresFr {
 
     private static final String[] UNITES = {
             "", "un", "deux", "trois", "quatre", "cinq", "six", "sept", "huit", "neuf",
@@ -22,7 +22,7 @@ final class NombreEnLettresFr {
     }
 
     /** e.g. {@code montant(1250000, "dirham", "centime")} → "un million deux cent cinquante mille dirhams". */
-    static String montant(BigDecimal valeur, String deviseSingulier, String deviseFractionSingulier) {
+    public static String montant(BigDecimal valeur, String deviseSingulier, String deviseFractionSingulier) {
         BigDecimal safe = (valeur != null ? valeur : BigDecimal.ZERO).abs().setScale(2, RoundingMode.HALF_UP);
         long partieEntiere = safe.longValue();
         int centimes = safe.subtract(BigDecimal.valueOf(partieEntiere)).movePointRight(2).setScale(0, RoundingMode.HALF_UP).intValue();
