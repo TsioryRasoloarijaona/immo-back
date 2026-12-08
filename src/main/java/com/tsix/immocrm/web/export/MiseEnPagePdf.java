@@ -45,6 +45,11 @@ public final class MiseEnPagePdf {
 
     /** Écrit le document (marges de 28 pt) puis numérote chaque page. */
     public static byte[] rendre(Rectangle page, Consumer<Document> contenu) {
+        return rendre(page, null, contenu);
+    }
+
+    /** Idem, avec {@code piedGauche} (ex. « Edité le … ») en bas à gauche de chaque page s'il n'est pas null. */
+    public static byte[] rendre(Rectangle page, String piedGauche, Consumer<Document> contenu) {
         ByteArrayOutputStream sortie = new ByteArrayOutputStream();
         try (Document document = new Document(page, 28, 28, 28, 36)) {
             PdfWriter.getInstance(document, sortie);
@@ -54,13 +59,13 @@ public final class MiseEnPagePdf {
             throw new IllegalStateException(ECHEC, e);
         }
         try {
-            return numeroter(sortie.toByteArray());
+            return numeroter(sortie.toByteArray(), piedGauche);
         } catch (DocumentException | IOException e) {
             throw new IllegalStateException(ECHEC, e);
         }
     }
 
-    private static byte[] numeroter(byte[] pdf) throws IOException, DocumentException {
+    private static byte[] numeroter(byte[] pdf, String piedGauche) throws IOException, DocumentException {
         ByteArrayOutputStream sortie = new ByteArrayOutputStream();
         try (PdfReader lecteur = new PdfReader(pdf); PdfStamper tampon = new PdfStamper(lecteur, sortie)) {
             int total = lecteur.getNumberOfPages();
@@ -68,6 +73,10 @@ public final class MiseEnPagePdf {
                 Rectangle page = lecteur.getPageSizeWithRotation(n);
                 ColumnText.showTextAligned(tampon.getOverContent(n), Element.ALIGN_RIGHT,
                         new Phrase("Page " + n + " / " + total, NORMAL), page.getRight() - 28, page.getBottom() + 16, 0);
+                if (piedGauche != null) {
+                    ColumnText.showTextAligned(tampon.getOverContent(n), Element.ALIGN_LEFT,
+                            new Phrase(piedGauche, NORMAL), page.getLeft() + 28, page.getBottom() + 16, 0);
+                }
             }
         }
         return sortie.toByteArray();
