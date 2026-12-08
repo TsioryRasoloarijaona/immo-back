@@ -141,6 +141,9 @@ sinon, sans `203_saisie-reglements_fk.sql` (CI seulement : le code supprime lui-
 `204_n3bis-b2a_tables.sql` : crée `StlDeduction` (retenues à la source) ; tel quel (`-i`) en local, sans
 `205_n3bis-b2a_fk.sql` (CI seulement : le code supprime lui-même les retenues avant le règlement).
 
+`208_imp2-impression-reglements_tables.sql` : crée `StlSettlementDocumentToAttach` (lue par l'impression FICHE d'un
+décaissement) ; tel quel (`-i`) en local.
+
 `165_projet-config.sql` : en local, seulement ses `CREATE TABLE` (une commande `-Q` par table), sans ses clés étrangères.
 
 Les clés de `121_terrains_fk.sql` restent CI : `yesRemsTest` n'a aucune FK, les contrôles qui en dépendent (suppression
