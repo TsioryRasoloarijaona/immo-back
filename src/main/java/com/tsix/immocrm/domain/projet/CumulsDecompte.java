@@ -53,8 +53,17 @@ public record CumulsDecompte(Montant cumul, Montant retenuesRemboursables, Monta
 
     /** Seule formule de l'avancement : HT des lignes hors dépassement / base du marché HT, 0 si base nulle. */
     public static BigDecimal avancement(BigDecimal lignesHT, BigDecimal baseMarcheHT) {
-        return z(baseMarcheHT).signum() == 0 ? BigDecimal.ZERO
-                : z(lignesHT).divide(baseMarcheHT, ECHELLE_RATIO, RoundingMode.HALF_UP);
+        return ratio(z(lignesHT), baseMarcheHT, ECHELLE_RATIO);
+    }
+
+    /** Même formule en pourcentage arrondi à 2 décimales (colonne « Ava. % » de la liste), sans double arrondi. */
+    public static BigDecimal avancementPct(BigDecimal lignesHT, BigDecimal baseMarcheHT) {
+        return ratio(z(lignesHT).multiply(BigDecimal.valueOf(100)), baseMarcheHT, 2);
+    }
+
+    private static BigDecimal ratio(BigDecimal numerateur, BigDecimal base, int echelle) {
+        return z(base).signum() == 0 ? BigDecimal.ZERO
+                : numerateur.divide(base, echelle, RoundingMode.HALF_UP);
     }
 
     private static BigDecimal somme(List<Decompte> decomptes, Function<Decompte, BigDecimal> valeur) {

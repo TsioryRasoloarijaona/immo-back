@@ -20,8 +20,6 @@ import org.springframework.stereotype.Component;
 import java.math.BigDecimal;
 import java.time.Clock;
 import java.time.LocalDate;
-import java.time.LocalDateTime;
-import java.time.format.DateTimeFormatter;
 import java.util.List;
 import java.util.function.Consumer;
 import java.util.function.Function;
@@ -57,7 +55,6 @@ public class PaiementApprouvePdfRenderer {
     }
 
     private static final String VIDE = "—";
-    private static final DateTimeFormatter EDITE_LE = DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm");
     private static final RetenuesAvancesAchatDto SANS_RETENUE =
             new RetenuesAvancesAchatDto(null, null, null, null, null, null, null, null, null, null, null);
 
@@ -124,7 +121,7 @@ public class PaiementApprouvePdfRenderer {
         if (modele == Modele.VIREMENT) {
             return MiseEnPagePdf.rendre(PageSize.A4, contenu);
         }
-        return MiseEnPagePdf.rendre(PageSize.A4, "Edité le " + LocalDateTime.now(horloge).format(EDITE_LE), contenu);
+        return MiseEnPagePdf.rendre(PageSize.A4, MiseEnPagePdf.editeLe(horloge), contenu);
     }
 
     /** Ordre des bandes : celui du modèle VIREMENT, ou celui des fiches OMRAN (notes d'abord, TVA avant totaux). */

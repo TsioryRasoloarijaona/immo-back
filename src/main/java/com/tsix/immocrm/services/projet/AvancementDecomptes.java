@@ -21,8 +21,6 @@ import java.util.UUID;
 @Component
 public class AvancementDecomptes {
 
-    private static final BigDecimal CENT = BigDecimal.valueOf(100);
-
     /**
      * Dépassement TTC de la période, avancement cumulé en pourcentage (0 sans bordereau), HT des lignes de la période hors
      * dépassement et base HT du marché du lot.
@@ -123,7 +121,7 @@ public class AvancementDecomptes {
             BigDecimal lignesHT = z(montantHT).subtract(depassementHT);
             BigDecimal avance = avanceLot.merge(lot, lignesHT, BigDecimal::add);
             BigDecimal total = totalLot.getOrDefault(lot, BigDecimal.ZERO);
-            BigDecimal pct = CumulsDecompte.avancement(avance, total).multiply(CENT).setScale(2, RoundingMode.HALF_UP);
+            BigDecimal pct = CumulsDecompte.avancementPct(avance, total);
             Avancement a = new Avancement(depassementTTC.setScale(2, RoundingMode.HALF_UP), pct, lignesHT, total);
             periode.forEach((k, v) -> anterieur.merge(k, v, BigDecimal::add));
             periode.clear();

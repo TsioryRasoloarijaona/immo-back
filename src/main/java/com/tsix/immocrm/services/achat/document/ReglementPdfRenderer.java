@@ -20,8 +20,6 @@ import org.springframework.stereotype.Component;
 
 import java.math.BigDecimal;
 import java.time.Clock;
-import java.time.LocalDateTime;
-import java.time.format.DateTimeFormatter;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -42,7 +40,6 @@ import static com.tsix.immocrm.web.export.MiseEnPagePdf.texte;
 @Component
 public class ReglementPdfRenderer {
 
-    private static final DateTimeFormatter EDITE_LE = DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm");
     private static final Piece SANS_PIECE = new Piece(null, null, null, null, null, null, null);
     private static final String SEPARATEUR = ", ";
 
@@ -58,7 +55,7 @@ public class ReglementPdfRenderer {
         DecaissementLigneDto d = fiche.decaissement();
         EnTete e = requetes.enTete(d.id());
         Map<UUID, Piece> pieces = pieces(fiche);
-        return MiseEnPagePdf.rendre(PageSize.A4, "Edité le " + LocalDateTime.now(horloge).format(EDITE_LE), doc -> {
+        return MiseEnPagePdf.rendre(PageSize.A4, MiseEnPagePdf.editeLe(horloge), doc -> {
             titre(doc, "Pièce de règlement");
             section(doc, "ENTÊTE");
             PdfPTable entete = cadre(3);
@@ -170,7 +167,7 @@ public class ReglementPdfRenderer {
         return valeur ? "[X]" : "[ ]";
     }
 
-    private static void titre(Document doc, String texte) {
+    static void titre(Document doc, String texte) {
         Paragraph titre = paragraphe(texte, TITRE);
         titre.setAlignment(Element.ALIGN_CENTER);
         titre.setSpacingBefore(8);
@@ -178,7 +175,7 @@ public class ReglementPdfRenderer {
         ajouter(doc, titre);
     }
 
-    private static void section(Document doc, String texte) {
+    static void section(Document doc, String texte) {
         Paragraph p = paragraphe(texte, SECTION);
         p.setSpacingBefore(8);
         p.setSpacingAfter(4);
@@ -208,7 +205,7 @@ public class ReglementPdfRenderer {
         return table;
     }
 
-    private static PdfPTable tableau(List<String> entetes, List<List<String>> lignes) {
+    static PdfPTable tableau(List<String> entetes, List<List<String>> lignes) {
         PdfPTable table = cadre(entetes.size());
         table.setHeaderRows(1);
         entetes.forEach(t -> table.addCell(entete(t)));

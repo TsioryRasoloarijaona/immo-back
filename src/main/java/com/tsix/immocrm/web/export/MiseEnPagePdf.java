@@ -21,6 +21,7 @@ import java.io.IOException;
 import java.math.BigDecimal;
 import java.text.DecimalFormat;
 import java.text.DecimalFormatSymbols;
+import java.time.Clock;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
@@ -37,10 +38,16 @@ public final class MiseEnPagePdf {
     public static final Font CELLULE = FontFactory.getFont(FontFactory.HELVETICA, 7.5f, Color.BLACK);
     public static final DateTimeFormatter DATE = DateTimeFormatter.ofPattern("dd/MM/yyyy");
 
+    private static final DateTimeFormatter EDITE_LE = DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm");
     private static final Color GRIS = new Color(0xE4, 0xE4, 0xE7);
     private static final String ECHEC = "Écriture du PDF échouée";
 
     private MiseEnPagePdf() {
+    }
+
+    /** Pied gauche des impressions : « Edité le dd/MM/yyyy HH:mm » à l'heure de {@code horloge}. */
+    public static String editeLe(Clock horloge) {
+        return "Edité le " + LocalDateTime.now(horloge).format(EDITE_LE);
     }
 
     /** Écrit le document (marges de 28 pt) puis numérote chaque page. */
