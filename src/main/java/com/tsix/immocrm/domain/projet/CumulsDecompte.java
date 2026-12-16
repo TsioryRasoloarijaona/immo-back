@@ -18,7 +18,7 @@ public record CumulsDecompte(Montant cumul, Montant retenuesRemboursables, Monta
 
     public record Montant(BigDecimal ht, BigDecimal tva, BigDecimal ttc) {
 
-        static Montant deTtc(BigDecimal ttc, BigDecimal tvaLot) {
+        public static Montant deTtc(BigDecimal ttc, BigDecimal tvaLot) {
             BigDecimal ht = ttc.divide(BigDecimal.ONE.add(z(tvaLot)), ECHELLE, RoundingMode.HALF_UP);
             return new Montant(ht, ttc.subtract(ht), ttc);
         }

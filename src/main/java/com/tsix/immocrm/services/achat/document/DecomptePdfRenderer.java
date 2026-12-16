@@ -2,7 +2,10 @@ package com.tsix.immocrm.services.achat.document;
 
 import com.tsix.immocrm.domain.projet.CumulsDecompte;
 import com.tsix.immocrm.domain.projet.CumulsDecompte.Montant;
+import com.tsix.immocrm.dto.projet.DecompteDetailDto;
 import com.tsix.immocrm.dto.projet.DecompteListItemDto;
+import com.tsix.immocrm.dto.projet.RetenueDecompteDto;
+import com.tsix.immocrm.dto.projet.TrioDto;
 import com.tsix.immocrm.services.projet.ImpressionDecompte;
 import com.tsix.immocrm.services.projet.ImpressionDecompte.Ligne;
 import com.tsix.immocrm.services.projet.ImpressionDecompte.Paiement;
@@ -11,9 +14,11 @@ import com.tsix.immocrm.web.export.MiseEnPagePdf;
 import org.openpdf.text.Document;
 import org.openpdf.text.PageSize;
 import org.openpdf.text.Rectangle;
+import org.openpdf.text.pdf.PdfPTable;
 import org.springframework.stereotype.Component;
 
 import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.time.Clock;
 import java.util.ArrayList;
 import java.util.List;
@@ -23,12 +28,15 @@ import java.util.UUID;
 import java.util.function.Consumer;
 import java.util.stream.Collectors;
 
+import static com.tsix.immocrm.services.achat.document.ReglementPdfRenderer.cadre;
 import static com.tsix.immocrm.services.achat.document.ReglementPdfRenderer.section;
 import static com.tsix.immocrm.services.achat.document.ReglementPdfRenderer.tableau;
 import static com.tsix.immocrm.services.achat.document.ReglementPdfRenderer.titre;
 import static com.tsix.immocrm.web.export.MiseEnPagePdf.NORMAL;
 import static com.tsix.immocrm.web.export.MiseEnPagePdf.SECTION;
 import static com.tsix.immocrm.web.export.MiseEnPagePdf.ajouter;
+import static com.tsix.immocrm.web.export.MiseEnPagePdf.entete;
+import static com.tsix.immocrm.web.export.MiseEnPagePdf.nouvelleCellule;
 import static com.tsix.immocrm.web.export.MiseEnPagePdf.paragraphe;
 import static com.tsix.immocrm.web.export.MiseEnPagePdf.texte;
 
@@ -40,6 +48,11 @@ public class DecomptePdfRenderer {
     private static final String DESIGNATION = "Désignation";
     private static final String TOTAL_HT = "Total HT";
     private static final String RETRAIT = "   ";
+    private static final String UNITE = "Unité";
+    private static final String PU_HT = "PU HT";
+    private static final String TVA = "TVA";
+    private static final String NUMERO = "N°";
+    private static final String RETENUES_FORFAITAIRES = "Retenues forfaitaires";
 
     private final Clock horloge;
 
@@ -48,34 +61,36 @@ public class DecomptePdfRenderer {
     }
 
     public byte[] fiche(ImpressionDecompte d) {
-        return rendre(PageSize.A4, d, doc -> {
-            DecompteListItemDto t = d.fiche().decompte();
+        TrioDto m = d.marche() == null ? new TrioDto(null, null, null) : d.marche();
+        return rendre(PageSize.A4, d, List.of(marche("HT", m.ht()), marche(TVA, m.tva()), marche("TTC", m.ttc())),
+                doc -> {
+            DecompteDetailDto f = d.fiche();
             section(doc, "Situation des travaux");
-            ajouter(doc, tableau(List.of(CODE, DESIGNATION, "Unité", "Qté marché", "Qté antérieure", "Qté période",
-                    "Qté cumulée", "PU HT", TOTAL_HT), d.arbre().stream().map(DecomptePdfRenderer::situation).toList()));
+            ajouter(doc, chiffres(List.of(CODE, DESIGNATION, UNITE, "Qté totale", "Av. %", "Qté réalisée", PU_HT, TVA,
+                    TOTAL_HT), d.arbre().stream().map(DecomptePdfRenderer::situation).toList(), 3));
+            articles(doc, "Approvisionnements", f.approvisionnements().stream()
+                    .filter(a -> z(a.quantite()).signum() != 0)
+                    .map(a -> new Article(texte(a.ordre()), a.code(), a.designation(), a.unite(), a.quantite(),
+                            a.prixUnitaireHT(), a.tauxTVA(), a.montantHT(), a.montantTTC())).toList(), List.of());
+            List<Article> extras = new ArrayList<>();
+            f.extras().forEach(e -> extras.add(new Article(String.valueOf(extras.size() + 1), e.code(), e.designation(),
+                    e.unite(), e.quantite(), e.prixUnitaireHT(), e.tauxTVA(), e.montantHT(), e.montantTTC())));
+            articles(doc, "Travaux supplémentaire", extras, List.of(List.of("", "% par rapport au marché", "", "", "",
+                    "", "", pourcent(ratio(d.cumuls().cumulExtras().ttc(), m.ttc()).movePointRight(2)))));
+            retenuesForfaitaires(doc, f.retenues());
             section(doc, "Résultat du métré");
-            CumulsDecompte c = d.cumuls();
-            ajouter(doc, tableau(List.of("", "HT", "TVA", "TTC"), List.of(montant("Cumul", c.cumul()),
-                    montant("Travaux supplémentaires", c.cumulExtras()),
-                    montant("Retenues remboursables", c.retenuesRemboursables()),
-                    montant("Retenues non remboursables", c.retenuesNonRemboursables()),
-                    montant("Total retenues", c.totalRetenues()),
-                    montant("Cumul après retenue", c.cumulApresRetenue()),
-                    montant("Cumul précédent après retenue", c.cumulPrecedentApresRetenue()))));
-            ImpressionDecompte.Retenues r = d.retenues();
-            ajouter(doc, tableau(List.of("Assurance décennale", "Assurance TRC", "Compte prorata"),
-                    List.of(List.of(texte(r.dec()), texte(r.trc()), texte(r.prorata())))));
+            ajouter(doc, chiffres(List.of(CODE, DESIGNATION, UNITE, PU_HT, "Qté n-1", "Qté n", "Qté Mois", TOTAL_HT),
+                    d.arbre().stream().map(DecomptePdfRenderer::metre).toList(), 3));
             section(doc, "Résultat du décompte");
-            ajouter(doc, tableau(List.of("Montant HT", "TVA", "Montant TTC", "Retenue de garantie", "Montant à payer"),
-                    List.of(List.of(texte(t.montantHT()), texte(d.fiche().montantTVA()), texte(t.montantTTC()),
-                            texte(t.retenueGarantie()), texte(t.netAPayer())))));
+            ajouter(doc, chiffres(List.of(DESIGNATION, "MHT", TVA, "MTTC"), resultat(d), 1));
             section(doc, "Etat des paiements des décomptes");
             ajouter(doc, tableau(List.of("Date", "Description", "A payer", "Payé", "Solde"), paiements(d.paiements())));
         });
     }
 
     public byte[] cumulGroupes(ImpressionDecompte d) {
-        return rendre(PageSize.A4, d, doc -> {
+        BigDecimal ht = d.marche() == null ? null : d.marche().ht();
+        return rendre(PageSize.A4, d, List.of(marche("HT", ht)), doc -> {
             DecompteListItemDto t = d.fiche().decompte();
             List<List<String>> lignes = new ArrayList<>();
             lignes.add(List.of(texte(t.lotCode()), texte(t.lotDescription()), texte(d.totalHT())));
@@ -83,12 +98,12 @@ public class DecomptePdfRenderer {
                     RETRAIT.repeat(rang.niveau() + 1) + texte(rang.code()), texte(rang.description()),
                     texte(rang.totalHT()))));
             section(doc, "CUMUL HT PAR GROUPE");
-            ajouter(doc, tableau(List.of(CODE, DESIGNATION, TOTAL_HT), lignes));
+            ajouter(doc, chiffres(List.of(CODE, DESIGNATION, TOTAL_HT), lignes, 2));
         });
     }
 
     public byte[] comparatif(ImpressionDecompte d) {
-        return rendre(PageSize.A4.rotate(), d, doc -> {
+        return rendre(PageSize.A4.rotate(), d, List.of(), doc -> {
             List<Rang> groupes = d.arbre().stream().filter(rang -> rang.ligne() == null).toList();
             List<Ligne> lignes = d.arbre().stream().map(Rang::ligne).filter(Objects::nonNull).toList();
             Set<UUID> connus = groupes.stream().map(Rang::groupe).collect(Collectors.toSet());
@@ -103,16 +118,37 @@ public class DecomptePdfRenderer {
         });
     }
 
-    private byte[] rendre(Rectangle page, ImpressionDecompte d, Consumer<Document> corps) {
+    private byte[] rendre(Rectangle page, ImpressionDecompte d, List<String> marche, Consumer<Document> corps) {
         return MiseEnPagePdf.rendre(page, MiseEnPagePdf.editeLe(horloge), doc -> {
             ImpressionDecompte.EnTete e = d.entete();
-            ajouter(doc, paragraphe(texte(e.societe()), SECTION));
-            ajouter(doc, paragraphe("Projet : " + texte(e.projet()), NORMAL));
-            ajouter(doc, paragraphe("Lot : " + texte(e.description()), NORMAL));
-            ajouter(doc, paragraphe("Fournisseur : " + texte(d.fiche().decompte().fournisseurNom()), NORMAL));
-            titre(doc, d.titre(texte(d.fiche().decompte().dateDocument())));
+            DecompteListItemDto t = d.fiche().decompte();
+            ajouter(doc, paragraphe("ENTITE : " + texte(e.societe()), SECTION));
+            ajouter(doc, paragraphe("PROJET : " + texte(e.projet()), NORMAL));
+            ajouter(doc, paragraphe("CODE LOT : " + texte(t.lotCode()), NORMAL));
+            ajouter(doc, paragraphe("LOT : " + texte(t.lotDescription()), NORMAL));
+            ajouter(doc, paragraphe("ENTREPRISE : " + texte(t.fournisseurNom()), NORMAL));
+            ajouter(doc, paragraphe("DECOMPTE : " + texte(e.description()), NORMAL));
+            marche.forEach(ligne -> ajouter(doc, paragraphe(ligne, NORMAL)));
+            titre(doc, d.titre(texte(t.dateDocument())));
             corps.accept(doc);
         });
+    }
+
+    private static String marche(String nature, BigDecimal montant) {
+        return "MONTANT MARCHE " + nature + " : " + texte(montant);
+    }
+
+    /** Tableau dont les colonnes à partir de {@code premiereChiffree} sont alignées à droite. */
+    private static PdfPTable chiffres(List<String> entetes, List<List<String>> lignes, int premiereChiffree) {
+        PdfPTable table = cadre(entetes.size());
+        table.setHeaderRows(1);
+        entetes.forEach(t -> table.addCell(entete(t)));
+        lignes.forEach(l -> {
+            for (int i = 0; i < l.size(); i++) {
+                table.addCell(nouvelleCellule(l.get(i), i >= premiereChiffree, false));
+            }
+        });
+        return table;
     }
 
     private static List<String> situation(Rang rang) {
@@ -121,13 +157,134 @@ public class DecomptePdfRenderer {
         if (l == null) {
             return List.of(code, texte(rang.description()), "", "", "", "", "", "", texte(rang.totalHT()));
         }
-        return List.of(code, texte(l.description()), texte(l.unite()), texte(l.quantiteMarche()),
-                texte(l.quantiteAnterieure()), texte(l.quantite()), texte(l.quantiteCumulee()), texte(l.prixHT()),
-                texte(l.totalHT()));
+        String tva = l.tva() == null ? "" : pourcent(l.tva().movePointRight(2));
+        return List.of(code, designation(l), texte(l.unite()), texte(l.quantiteMarche()),
+                pourcent(ratio(l.quantiteCumulee(), l.quantiteMarche()).movePointRight(2)), texte(l.quantiteCumulee()),
+                texte(l.prixHT()), tva, texte(l.totalHT()));
+    }
+
+    private static List<String> metre(Rang rang) {
+        String code = RETRAIT.repeat(rang.niveau()) + texte(rang.code());
+        Ligne l = rang.ligne();
+        if (l == null) {
+            return List.of(code, texte(rang.description()), "", "", "", "", "", texte(rang.totalHT()));
+        }
+        String anterieure = z(l.quantiteAnterieure()).signum() == 0 ? "" : texte(l.quantiteAnterieure());
+        return List.of(code, designation(l), texte(l.unite()), texte(l.prixHT()), anterieure,
+                texte(l.quantiteCumulee()), texte(l.quantite()), texte(l.totalHT()));
+    }
+
+    /** Désignation suivie du coefficient de la ligne en pourcentage quand il diffère de 1. */
+    private static String designation(Ligne l) {
+        BigDecimal coef = l.coefficient();
+        if (coef == null || coef.compareTo(BigDecimal.ONE) == 0) {
+            return texte(l.description());
+        }
+        return texte(l.description()) + " (" + pourcent(coef.movePointRight(2)) + ")";
+    }
+
+    /** Ligne d'approvisionnement ou de travaux supplémentaire telle qu'imprimée ; TVA en pourcentage. */
+    private record Article(String numero, String code, String designation, String unite, BigDecimal quantite,
+                           BigDecimal prixHT, BigDecimal tva, BigDecimal ht, BigDecimal ttc) {
+    }
+
+    /** Section omise sans ligne ; pied : Σ HT, Σ (TTC − HT), Σ TTC, puis {@code pied}. */
+    private static void articles(Document doc, String titre, List<Article> articles, List<List<String>> pied) {
+        if (articles.isEmpty()) {
+            return;
+        }
+        section(doc, titre);
+        List<List<String>> lignes = new ArrayList<>(articles.stream().map(a -> List.of(texte(a.numero()),
+                texte(a.code()), texte(a.designation()), texte(a.unite()), texte(a.quantite()), texte(a.prixHT()),
+                a.tva() == null ? "" : pourcent(a.tva()), texte(a.ht()))).toList());
+        BigDecimal ht = articles.stream().map(a -> z(a.ht())).reduce(BigDecimal.ZERO, BigDecimal::add);
+        BigDecimal ttc = articles.stream().map(a -> z(a.ttc())).reduce(BigDecimal.ZERO, BigDecimal::add);
+        lignes.add(total(TOTAL_HT, ht));
+        lignes.add(total("Total TVA", ttc.subtract(ht)));
+        lignes.add(total("Total TTC", ttc));
+        lignes.addAll(pied);
+        ajouter(doc, chiffres(List.of(NUMERO, CODE, DESIGNATION, UNITE, "Quantité", PU_HT, TVA, "Montant HT"),
+                lignes, 4));
+    }
+
+    private static List<String> total(String libelle, BigDecimal montant) {
+        return List.of("", libelle, "", "", "", "", "", texte(montant));
+    }
+
+    private static void retenuesForfaitaires(Document doc, List<RetenueDecompteDto> retenues) {
+        if (retenues.isEmpty()) {
+            return;
+        }
+        section(doc, RETENUES_FORFAITAIRES);
+        List<List<String>> lignes = new ArrayList<>();
+        retenues.forEach(r -> lignes.add(List.of(String.valueOf(lignes.size() + 1), texte(r.libelle()),
+                texte(r.montant()))));
+        lignes.add(List.of("", "Total", texte(somme(retenues))));
+        ajouter(doc, chiffres(List.of(NUMERO, "Libellé", "Montant"), lignes, 2));
+    }
+
+    /** Lignes du « Résultat du décompte » : montants lus dans la fiche et les cumuls, HT / TVA = TTC ventilé au taux du lot. */
+    private static List<List<String>> resultat(ImpressionDecompte d) {
+        DecompteDetailDto f = d.fiche();
+        DecompteListItemDto t = f.decompte();
+        CumulsDecompte c = d.cumuls();
+        BigDecimal taux = d.tvaLot();
+        BigDecimal tauxAppro = z(f.tauxApprovisionnement()).movePointLeft(2);
+        BigDecimal avances = z(f.resteAvanceSurDecompte());
+        BigDecimal aDeduire = z(f.avanceSurDecompte());
+        return List.of(montant("Cumul Actuel", c.cumul()),
+                montant("Cumul retenue de garantie", c.retenuesRemboursables()),
+                montant("Total retenues remboursable", c.retenuesRemboursables()),
+                ttc("Assurance décennale" + taux(f.tauxAssuranceDEC()), d.retenues().dec(), taux),
+                ttc("Assurance TRC" + taux(f.tauxAssuranceTRC()), d.retenues().trc(), taux),
+                ttc("Compte prorata" + taux(f.tauxCompteProrata()), d.retenues().prorata(), taux),
+                montant("Total retenues non remboursable", c.retenuesNonRemboursables()),
+                montant("Total retenues", c.totalRetenues()),
+                montant("Cumul après retenue", c.cumulApresRetenue()),
+                montant("Cumul précédent", c.cumulPrecedentApresRetenue()),
+                ttc("Travaux du mois", f.montantNetRetenueGarantie(), taux),
+                ttc("Travaux supplémentaires", t.travauxSupplementaires(), taux),
+                montant("Cumul travaux supplémentaires", c.cumulExtras()),
+                ttc("Avenant", BigDecimal.ZERO, taux),
+                ttc("Cumul avenant", BigDecimal.ZERO, taux),
+                ttc("Ancienne valeur approvisionnement" + taux(f.tauxApprovisionnement()),
+                        z(f.approvisionnementAncien()).multiply(tauxAppro), taux),
+                ttc("Nouvelle valeur approvisionnement" + taux(f.tauxApprovisionnement()),
+                        z(f.approvisionnementNouveau()).multiply(tauxAppro), taux),
+                ttc("Remboursement approvisionnement", t.approvisionnementAPayer(), taux),
+                List.of("Avances sur décompte", "", "", texte(avances)),
+                List.of("Avance sur décompte à déduire", "", "", texte(aDeduire)),
+                List.of("Reste des avances sur décompte", "", "", texte(avances.subtract(aDeduire))),
+                ttc(RETENUES_FORFAITAIRES, somme(f.retenues()), taux),
+                ttc("Remboursement compte prorata", f.remboursementCompteProrata(), taux),
+                ttc("Amortissement d'avance" + taux(f.tauxAvance()), f.avanceAmortie(), taux),
+                ttc("Montant à payer", t.netAPayer(), taux),
+                List.of("Avancement des travaux", "", "", pourcent(c.avancement().movePointRight(2))));
+    }
+
+    private static List<String> ttc(String libelle, BigDecimal ttc, BigDecimal tvaLot) {
+        return montant(libelle, Montant.deTtc(z(ttc), tvaLot));
     }
 
     private static List<String> montant(String libelle, Montant m) {
         return m == null ? List.of(libelle, "", "", "") : List.of(libelle, texte(m.ht()), texte(m.tva()), texte(m.ttc()));
+    }
+
+    /** « (x,xx %) » après un libellé ; taux déjà en pourcentage. */
+    private static String taux(BigDecimal pourcentage) {
+        return pourcentage == null ? "" : " (" + pourcent(pourcentage) + ")";
+    }
+
+    private static String pourcent(BigDecimal pourcentage) {
+        return texte(pourcentage) + " %";
+    }
+
+    private static BigDecimal ratio(BigDecimal numerateur, BigDecimal base) {
+        return z(base).signum() == 0 ? BigDecimal.ZERO : z(numerateur).divide(base, 12, RoundingMode.HALF_UP);
+    }
+
+    private static BigDecimal somme(List<RetenueDecompteDto> retenues) {
+        return retenues.stream().map(r -> z(r.montant())).reduce(BigDecimal.ZERO, BigDecimal::add);
     }
 
     /** Solde courant : Σ à payer − Σ payé, dans l'ordre des décomptes. */

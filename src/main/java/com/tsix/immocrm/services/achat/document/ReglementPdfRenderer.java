@@ -229,7 +229,7 @@ public class ReglementPdfRenderer {
         return table;
     }
 
-    private static PdfPTable cadre(int colonnes) {
+    static PdfPTable cadre(int colonnes) {
         PdfPTable table = new PdfPTable(colonnes);
         table.setWidthPercentage(100);
         table.setSpacingBefore(4);

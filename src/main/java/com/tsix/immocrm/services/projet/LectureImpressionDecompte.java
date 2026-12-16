@@ -73,7 +73,8 @@ public class LectureImpressionDecompte {
                 Objects.requireNonNull(montants.calculer(List.of(lot)).get(lot.getId())).general().marche(), cumuls,
                 new Retenues(somme(duLot, CumulsDecompte.Decompte::dec), somme(duLot, CumulsDecompte.Decompte::trc),
                         somme(duLot, CumulsDecompte.Decompte::prorata)),
-                ArbreDecompte.construire(groupes(lot.getId()), lignes(id, lot.getId())), paiements(lot.getId(), numero));
+                ArbreDecompte.construire(groupes(lot.getId()), lignes(id, lot.getId())), paiements(lot.getId(), numero),
+                lot.getDefaultVat());
     }
 
     private static BigDecimal lignesHT(Map<UUID, AvancementDecomptes.Avancement> avancements, UUID decompte) {

@@ -14,7 +14,7 @@ import java.util.UUID;
  * {@code arbre} : groupes puis lignes en ordre d'affichage, sans le groupe racine du lot.
  */
 public record ImpressionDecompte(DecompteDetailDto fiche, EnTete entete, TrioDto marche, CumulsDecompte cumuls,
-                                 Retenues retenues, List<Rang> arbre, List<Paiement> paiements) {
+                                 Retenues retenues, List<Rang> arbre, List<Paiement> paiements, BigDecimal tvaLot) {
 
     public record EnTete(String societe, String projet, String description) {
     }
