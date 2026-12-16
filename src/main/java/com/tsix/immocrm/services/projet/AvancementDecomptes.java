@@ -1,6 +1,7 @@
 package com.tsix.immocrm.services.projet;
 
 import com.tsix.immocrm.domain.projet.CalculDecompte.Ligne;
+import com.tsix.immocrm.domain.projet.CumulsDecompte;
 import jakarta.persistence.EntityManager;
 import org.springframework.stereotype.Component;
 
@@ -22,8 +23,11 @@ public class AvancementDecomptes {
 
     private static final BigDecimal CENT = BigDecimal.valueOf(100);
 
-    /** Dépassement TTC de la période et avancement cumulé en pourcentage (0 sans bordereau). */
-    public record Avancement(BigDecimal depassementTTC, BigDecimal avaPct) {
+    /**
+     * Dépassement TTC de la période, avancement cumulé en pourcentage (0 sans bordereau), HT des lignes de la période hors
+     * dépassement et base HT du marché du lot.
+     */
+    public record Avancement(BigDecimal depassementTTC, BigDecimal avaPct, BigDecimal lignesHT, BigDecimal baseMarcheHT) {
     }
 
     private record Marche(BigDecimal quantite, BigDecimal prixHT, BigDecimal fodec) {
@@ -116,10 +120,11 @@ public class AvancementDecomptes {
         }
 
         Avancement clore(UUID lot, BigDecimal montantHT) {
-            BigDecimal avance = avanceLot.merge(lot, z(montantHT).subtract(depassementHT), BigDecimal::add);
+            BigDecimal lignesHT = z(montantHT).subtract(depassementHT);
+            BigDecimal avance = avanceLot.merge(lot, lignesHT, BigDecimal::add);
             BigDecimal total = totalLot.getOrDefault(lot, BigDecimal.ZERO);
-            BigDecimal pct = total.signum() == 0 ? BigDecimal.ZERO : avance.multiply(CENT).divide(total, 2, RoundingMode.HALF_UP);
-            Avancement a = new Avancement(depassementTTC.setScale(2, RoundingMode.HALF_UP), pct);
+            BigDecimal pct = CumulsDecompte.avancement(avance, total).multiply(CENT).setScale(2, RoundingMode.HALF_UP);
+            Avancement a = new Avancement(depassementTTC.setScale(2, RoundingMode.HALF_UP), pct, lignesHT, total);
             periode.forEach((k, v) -> anterieur.merge(k, v, BigDecimal::add));
             periode.clear();
             depassementHT = BigDecimal.ZERO;

@@ -40,12 +40,13 @@ public class PaiementApprouveService {
     /** PDF rendu et code de la pièce (nom du fichier). */
     public record Impression(String code, byte[] pdf) {
 
-        /** PDF inline nommé {@code <prefixe>-<code, / → ->.pdf}. */
+        /** PDF inline nommé {@code <prefixe>-<code, / → ->.pdf}, {@code <prefixe>.pdf} si le code est vide. */
         public ResponseEntity<byte[]> reponse(String prefixe) {
+            String suffixe = code == null || code.isBlank() ? "" : "-" + code.replace('/', '-');
             return ResponseEntity.ok()
                     .contentType(MediaType.APPLICATION_PDF)
                     .header(HttpHeaders.CONTENT_DISPOSITION, ContentDisposition.inline()
-                            .filename(prefixe + "-" + Objects.requireNonNullElse(code, "").replace('/', '-') + ".pdf").build().toString())
+                            .filename(prefixe + suffixe + ".pdf").build().toString())
                     .body(pdf);
         }
 
