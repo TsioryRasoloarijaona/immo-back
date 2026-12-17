@@ -90,8 +90,7 @@ public class DecomptePdfRenderer {
             section(doc, "Résultat du décompte");
             ajouter(doc, chiffres(List.of(DESIGNATION, "MHT", TVA, "MTTC"), resultat(d), 1));
             section(doc, "Etat des paiements des décomptes");
-            ajouter(doc, chiffres(List.of("Date", "Description", "A payer", "Payé", "Solde"), paiements(d.paiements()),
-                    2));
+            ajouter(doc, etatPaiements(d.paiements()));
         });
     }
 
@@ -110,17 +109,24 @@ public class DecomptePdfRenderer {
     }
 
     public byte[] comparatif(ImpressionDecompte d) {
-        return rendre(PageSize.A4.rotate(), d, List.of(), doc -> {
-            List<Rang> groupes = d.comparatif().stream().filter(rang -> rang.ligne() == null).toList();
-            List<Ligne> lignes = d.comparatif().stream().map(Rang::ligne).filter(Objects::nonNull).toList();
-            Set<UUID> connus = groupes.stream().map(Rang::groupe).collect(Collectors.toSet());
-            for (Rang g : groupes) {
-                chapitre(doc, texte(g.description()),
-                        lignes.stream().filter(l -> g.groupe().equals(l.groupe())).toList());
-            }
-            chapitre(doc, "Sans chapitre", lignes.stream()
-                    .filter(l -> l.groupe() == null || !connus.contains(l.groupe())).toList());
-        });
+        return rendre(PageSize.A4.rotate(), d, List.of(), doc -> chapitres(doc, d.comparatif()));
+    }
+
+    /** Corps du comparatif, partagé avec l'impression du lot : un tableau par chapitre, « Sans chapitre » en dernier. */
+    static void chapitres(Document doc, List<Rang> comparatif) {
+        List<Rang> groupes = comparatif.stream().filter(rang -> rang.ligne() == null).toList();
+        List<Ligne> lignes = comparatif.stream().map(Rang::ligne).filter(Objects::nonNull).toList();
+        Set<UUID> connus = groupes.stream().map(Rang::groupe).collect(Collectors.toSet());
+        for (Rang g : groupes) {
+            chapitre(doc, texte(g.description()), lignes.stream().filter(l -> g.groupe().equals(l.groupe())).toList());
+        }
+        chapitre(doc, "Sans chapitre", lignes.stream()
+                .filter(l -> l.groupe() == null || !connus.contains(l.groupe())).toList());
+    }
+
+    /** Tableau de l'état des paiements, partagé avec l'impression du lot. */
+    static PdfPTable etatPaiements(List<Paiement> paiements) {
+        return chiffres(List.of("Date", "Description", "A payer", "Payé", "Solde"), paiements(paiements), 2);
     }
 
     private byte[] rendre(Rectangle page, ImpressionDecompte d, List<String> marche, Consumer<Document> corps) {
