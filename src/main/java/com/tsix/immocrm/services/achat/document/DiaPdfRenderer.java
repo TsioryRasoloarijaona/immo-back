@@ -165,6 +165,30 @@ public class DiaPdfRenderer {
         });
     }
 
+    public byte[] bordereauPrix(ImpressionDia d) {
+        return squelette(PageSize.A4, "BORDEREAU DES PRIX", d);
+    }
+
+    public byte[] bordereauPrixVierge(ImpressionDia d) {
+        return squelette(PageSize.A4, "BORDEREAU DES PRIX VIERGE", d);
+    }
+
+    public byte[] lettresConsultation(ImpressionDia d) {
+        return squelette(PageSize.A4, "LETTRES DE CONSULTATION", d);
+    }
+
+    public byte[] comparaisonDifferences(ImpressionDia d) {
+        return squelette(PageSize.A4.rotate(), "COMPARAISON DES DIFFERENCES", d);
+    }
+
+    public byte[] comparaisonPonderee(ImpressionDia d) {
+        return squelette(PageSize.A4.rotate(), "COMPARAISON PONDERE", d);
+    }
+
+    private byte[] squelette(Rectangle page, String titre, ImpressionDia d) {
+        return rendre(page, doc -> titre(doc, titre + " " + texte(d.fiche().code())));
+    }
+
     /** Texte du modèle BuySelectionSupplierChoice repris tel quel (décision 4) ; champs spécifiques absents → « — ». */
     private void lettre(Document doc, FournisseurDemandeAchat s, String dateOffre, String montant) {
         ajouter(doc, paragraphe("La Présidente Directrice Générale de la Société", SECTION));
