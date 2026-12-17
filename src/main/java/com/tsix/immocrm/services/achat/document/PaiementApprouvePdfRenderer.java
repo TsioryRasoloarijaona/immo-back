@@ -1,6 +1,8 @@
 package com.tsix.immocrm.services.achat.document;
 
 import com.tsix.immocrm.domain.TypeExport;
+import com.tsix.immocrm.domain.achat.SoldeDocumentAchat;
+import com.tsix.immocrm.services.achat.document.CumulLivraison.LigneCumulee;
 import com.tsix.immocrm.dto.achat.DocumentAchatDetailDto;
 import com.tsix.immocrm.dto.achat.DocumentAchatDetailDto.LigneDocumentAchatDto;
 import com.tsix.immocrm.dto.achat.DocumentAchatListItemDto;
@@ -45,39 +47,70 @@ public class PaiementApprouvePdfRenderer {
 
     /** Modèle OMRAN rendu ; VIREMENT et FICHE_COMMANDE n'ont pas « Edité le … » en pied de page. */
     public enum Modele {
-        VIREMENT(true, false), FICHE_FACTURE(true, false), FICHE_AVOIR(false, false), FICHE_A_PAYER(false, false),
-        FICHE_COMMANDE(false, true), FICHE_COMMANDE_GROUPEE(false, true);
+        VIREMENT(true, false, false), FICHE_FACTURE(true, false, false), FICHE_AVOIR(false, false, false),
+        FICHE_A_PAYER(false, false, false), FICHE_COMMANDE(false, true, true), FICHE_COMMANDE_GROUPEE(false, true, true),
+        FICHE_LIVRAISON(false, true, false), FICHE_LIVRAISON_GROUPEE(false, true, false);
 
         /** Titre « Paiement Approuvé » et zone « Signature ». */
         private final boolean paiementApprouve;
-        /** Bon de commande (FEATURE-imp4a) : « Livraison » en en-tête, ni retenue, ni règlements. */
-        private final boolean commande;
+        /** Bons de commande et de livraison (FEATURE-imp4a, imp4b) : ni retenue, ni règlements. */
+        private final boolean sansReglement;
+        /** Bon de commande : « Livraison » en en-tête. */
+        private final boolean dateLivraison;
 
-        Modele(boolean paiementApprouve, boolean commande) {
+        Modele(boolean paiementApprouve, boolean sansReglement, boolean dateLivraison) {
             this.paiementApprouve = paiementApprouve;
-            this.commande = commande;
+            this.sansReglement = sansReglement;
+            this.dateLivraison = dateLivraison;
         }
     }
 
     private static final String VIDE = "—";
+    private static final String NET_A_PAYER = "Net à payer";
     private static final RetenuesAvancesAchatDto SANS_RETENUE =
             new RetenuesAvancesAchatDto(null, null, null, null, null, null, null, null, null, null, null);
 
-    private record ColonneLigne(String titre, Function<LigneDocumentAchatDto, String> valeur, boolean aDroite) {
+    private record ColonneLigne<T>(String titre, Function<T, String> valeur, boolean aDroite) {
     }
 
-    private static final ColonneLigne CODE = new ColonneLigne("Code", l -> vide(l.code()), false);
-    private static final ColonneLigne DESCRIPTION = new ColonneLigne("Description", l -> vide(l.designation()), false);
-    private static final ColonneLigne UNITE = new ColonneLigne("Unité", l -> vide(l.unite()), false);
-    private static final ColonneLigne QUANTITE = new ColonneLigne("Quantité", l -> nombre(l.quantite()), true);
-    private static final ColonneLigne PU_HT = new ColonneLigne("PU HT", l -> montant(l.prixUnitaireHT()), true);
-    private static final ColonneLigne TVA = new ColonneLigne("TVA (%)", l -> taux(l.tauxTVA()), true);
-    private static final ColonneLigne REMISE = new ColonneLigne("Rem. (%)", l -> taux(l.remisePourcent()), true);
-    private static final ColonneLigne PU_TTC = new ColonneLigne("PU TTC", l -> montant(l.prixUnitaireTTC()), true);
-    private static final ColonneLigne TOTAL_HT = new ColonneLigne("Total HT", l -> montant(l.totalHT()), true);
+    private static final ColonneLigne<LigneDocumentAchatDto> CODE = new ColonneLigne<>("Code", l -> vide(l.code()), false);
+    private static final ColonneLigne<LigneDocumentAchatDto> DESCRIPTION =
+            new ColonneLigne<>("Description", l -> vide(l.designation()), false);
+    private static final ColonneLigne<LigneDocumentAchatDto> UNITE = new ColonneLigne<>("Unité", l -> vide(l.unite()), false);
+    private static final ColonneLigne<LigneDocumentAchatDto> QUANTITE =
+            new ColonneLigne<>("Quantité", l -> nombre(l.quantite()), true);
+    private static final ColonneLigne<LigneDocumentAchatDto> PU_HT =
+            new ColonneLigne<>("PU HT", l -> montant(l.prixUnitaireHT()), true);
+    private static final ColonneLigne<LigneDocumentAchatDto> TVA = new ColonneLigne<>("TVA (%)", l -> taux(l.tauxTVA()), true);
+    private static final ColonneLigne<LigneDocumentAchatDto> REMISE =
+            new ColonneLigne<>("Rem. (%)", l -> taux(l.remisePourcent()), true);
+    private static final ColonneLigne<LigneDocumentAchatDto> PU_TTC =
+            new ColonneLigne<>("PU TTC", l -> montant(l.prixUnitaireTTC()), true);
+    private static final ColonneLigne<LigneDocumentAchatDto> TOTAL_HT =
+            new ColonneLigne<>("Total HT", l -> montant(l.totalHT()), true);
     // Décision 1 de FEATURE-imp4a : une ligne = un forfait, les deux colonnes portent le Total HT de la ligne.
-    private static final ColonneLigne FORFAIT_HT = new ColonneLigne("Forfait HT", TOTAL_HT.valeur(), true);
-    private static final ColonneLigne TOTAL_TTC = new ColonneLigne("Total TTC", l -> montant(l.totalTTC()), true);
+    private static final ColonneLigne<LigneDocumentAchatDto> FORFAIT_HT =
+            new ColonneLigne<>("Forfait HT", TOTAL_HT.valeur(), true);
+    private static final ColonneLigne<LigneDocumentAchatDto> TOTAL_TTC =
+            new ColonneLigne<>("Total TTC", l -> montant(l.totalTTC()), true);
+
+    // FICHE du BL (FEATURE-imp4b « État 1 ») : montants sans « DH », comme le modèle OMRAN.
+    private static final List<ColonneLigne<LigneCumulee>> COLONNES_CUMUL = List.of(cumulee(CODE), cumulee(DESCRIPTION),
+            cumulee(UNITE), new ColonneLigne<>("Qté. comman.", l -> nombre(l.commande()), true),
+            new ColonneLigne<>("Qté. antér.", l -> nombre(l.anterieur()), true),
+            new ColonneLigne<>("Qté. B.L.", l -> nombre(l.ligne().quantite()), true),
+            new ColonneLigne<>("Qté. cumulée", l -> nombre(l.cumulee()), true),
+            new ColonneLigne<>(PU_HT.titre(), l -> chiffre(l.ligne().prixUnitaireHT()), true), cumulee(REMISE),
+            cumulee(TVA), new ColonneLigne<>(TOTAL_HT.titre(), l -> chiffre(l.totalHT()), true),
+            new ColonneLigne<>(TOTAL_TTC.titre(), l -> chiffre(l.totalTTC()), true));
+    private static final List<ColonneLigne<RecapTvaAchatDto>> TVA_CUMULEE = List.of(
+            new ColonneLigne<>(TVA.titre(), r -> taux(r.tauxTVA()), true),
+            new ColonneLigne<>("Base", r -> chiffre(r.base()), true),
+            new ColonneLigne<>("TVA", r -> chiffre(r.montantTVA()), true));
+
+    /** Bandes propres au rendu : champs de nature en en-tête, lignes, récap TVA, totaux. */
+    private record Bandes(List<String[]> champs, PdfPTable lignes, PdfPTable tva, PdfPTable totaux) {
+    }
 
     /** Ligne du pied : libellé, taux en % (null sans taux), montant. */
     private record LignePied(String libelle, BigDecimal taux, BigDecimal montant) {
@@ -106,6 +139,23 @@ public class PaiementApprouvePdfRenderer {
     }
 
     public byte[] rendre(Modele modele, DocumentAchatDetailDto fiche, List<LigneReglementImprime> reglements) {
+        return rendre(modele, fiche, reglements, new Bandes(champsNature(modele, fiche),
+                lignes(colonnes(modele), fiche.lignes()), recapTva(fiche.recapTva()), pied(pied(modele, fiche))));
+    }
+
+    /** FICHE d'un bon de livraison : lignes, récap TVA et totaux cumulés (FEATURE-imp4b « État 1 »). */
+    public byte[] rendre(DocumentAchatDetailDto fiche, CumulLivraison cumul) {
+        SoldeDocumentAchat s = cumul.solde();
+        List<LignePied> totaux = Stream.concat(totaux(cumul.montantHT(), cumul.montantTVA(), cumul.montantTTC()).stream(),
+                Stream.of(LignePied.de(NET_A_PAYER, s.montantAPayer()), LignePied.de("Total reglé", s.montantRegle()),
+                        LignePied.de("Total reste", s.resteARegler()))).toList();
+        return rendre(Modele.FICHE_LIVRAISON, fiche, List.of(), new Bandes(
+                List.<String[]>of(new String[]{"Bon de commande", cumul.bonCommande()}),
+                lignes(COLONNES_CUMUL, cumul.lignes()), lignes(TVA_CUMULEE, cumul.recapTva()), pied(totaux)));
+    }
+
+    private byte[] rendre(Modele modele, DocumentAchatDetailDto fiche, List<LigneReglementImprime> reglements,
+                          Bandes bandes) {
         DocumentAchatListItemDto d = fiche.document();
         Consumer<Document> contenu = doc -> {
             if (modele.paiementApprouve) {
@@ -114,9 +164,9 @@ public class PaiementApprouvePdfRenderer {
                 ajouter(doc, titre);
             }
             ajouter(doc, paragraphe(vide(d.description()), SECTION));
-            ajouter(doc, enTete(modele, fiche));
-            corps(doc, modele, fiche);
-            if (!modele.commande) {
+            ajouter(doc, enTete(modele, fiche, bandes.champs()));
+            corps(doc, modele, fiche, bandes);
+            if (!modele.sansReglement) {
                 bloc(doc, "Règlements", reglements(reglements));
                 ajouter(doc, paragraphe("Reste à régler : " + montant(d.resteARegler()), GRAS));
             }
@@ -134,11 +184,11 @@ public class PaiementApprouvePdfRenderer {
     }
 
     /** Ordre des bandes : celui du modèle VIREMENT, ou celui des fiches OMRAN (notes d'abord, TVA avant totaux). */
-    private static void corps(Document doc, Modele modele, DocumentAchatDetailDto fiche) {
-        PdfPTable lignes = lignes(colonnes(modele), fiche.lignes());
+    private static void corps(Document doc, Modele modele, DocumentAchatDetailDto fiche, Bandes bandes) {
+        PdfPTable lignes = bandes.lignes();
         Paragraph notes = paragraphe(vide(fiche.notes()), NORMAL);
-        PdfPTable totaux = pied(pied(modele, fiche));
-        PdfPTable tva = recapTva(fiche.recapTva());
+        PdfPTable totaux = bandes.totaux();
+        PdfPTable tva = bandes.tva();
         if (modele == Modele.VIREMENT) {
             bloc(doc, "Lignes", lignes);
             bloc(doc, "Notes", notes);
@@ -152,19 +202,20 @@ public class PaiementApprouvePdfRenderer {
             bloc(doc, "Lignes", lignes);
             bloc(doc, "Récapitulatif TVA", tva);
             bloc(doc, "Totaux", totaux);
-            if (modele == Modele.FICHE_COMMANDE_GROUPEE) {
+            if (modele == Modele.FICHE_COMMANDE_GROUPEE || modele == Modele.FICHE_LIVRAISON_GROUPEE) {
                 bloc(doc, "Notes 2", paragraphe(vide(fiche.note2()), NORMAL));
             }
         }
     }
 
-    private static List<ColonneLigne> colonnes(Modele modele) {
+    /** Colonnes de la pièce seule ; FICHE_LIVRAISON n'y passe que sans cumul. */
+    private static List<ColonneLigne<LigneDocumentAchatDto>> colonnes(Modele modele) {
         return switch (modele) {
             case VIREMENT -> List.of(CODE, DESCRIPTION, UNITE, QUANTITE, PU_HT, TVA, TOTAL_HT, REMISE, TOTAL_TTC);
             case FICHE_FACTURE -> List.of(CODE, DESCRIPTION, UNITE, QUANTITE, PU_HT, REMISE, TOTAL_HT, TOTAL_TTC);
-            case FICHE_AVOIR, FICHE_COMMANDE ->
+            case FICHE_AVOIR, FICHE_COMMANDE, FICHE_LIVRAISON ->
                     List.of(CODE, DESCRIPTION, UNITE, QUANTITE, PU_HT, REMISE, TVA, TOTAL_HT, TOTAL_TTC);
-            case FICHE_COMMANDE_GROUPEE -> List.of(CODE, DESCRIPTION, FORFAIT_HT, TOTAL_HT);
+            case FICHE_COMMANDE_GROUPEE, FICHE_LIVRAISON_GROUPEE -> List.of(CODE, DESCRIPTION, FORFAIT_HT, TOTAL_HT);
             case FICHE_A_PAYER ->
                     List.of(CODE, DESCRIPTION, UNITE, QUANTITE, PU_HT, REMISE, TVA, PU_TTC, TOTAL_HT, TOTAL_TTC);
         };
@@ -178,7 +229,7 @@ public class PaiementApprouvePdfRenderer {
         ajouter(doc, element);
     }
 
-    private static PdfPTable enTete(Modele modele, DocumentAchatDetailDto fiche) {
+    private static PdfPTable enTete(Modele modele, DocumentAchatDetailDto fiche, List<String[]> nature) {
         DocumentAchatListItemDto d = fiche.document();
         PdfPTable table = tableau(4);
         List<String[]> champs = new ArrayList<>(List.of(new String[][]{{"Code", d.code()},
@@ -186,10 +237,10 @@ public class PaiementApprouvePdfRenderer {
                 {"Module", d.moduleLibelle()}, {"Entité juridique", d.societeNom()}, {"Fournisseur", d.fournisseurNom()},
                 {"Réf. interne", d.reference()}, {"Personne à contacter", d.personneAContacter()},
                 {"Projet", d.projetCode()}, {"Dossier de groupement", d.dossierGroupement()}, {"Lot", d.lotCode()}}));
-        if (modele.commande) {
+        if (modele.dateLivraison) {
             champs.add(3, new String[]{"Livraison", date(fiche.dateLivraisonSouhaitee())});
         }
-        champs.addAll(champsNature(modele, fiche));
+        champs.addAll(nature);
         for (String[] champ : champs) {
             table.addCell(nouvelleCellule(champ[0], false, true));
             table.addCell(nouvelleCellule(champ[0].isEmpty() ? "" : vide(champ[1]), false, false));
@@ -207,14 +258,18 @@ public class PaiementApprouvePdfRenderer {
             case FICHE_AVOIR -> List.<String[]>of(new String[]{"Facture source", fiche.factureSourceCode()});
             case FICHE_A_PAYER, FICHE_COMMANDE ->
                     List.<String[]>of(new String[]{"Etat", fiche.document().statutDescription()});
-            case FICHE_COMMANDE_GROUPEE -> List.of();
+            case FICHE_COMMANDE_GROUPEE, FICHE_LIVRAISON, FICHE_LIVRAISON_GROUPEE -> List.of();
         };
     }
 
-    private static PdfPTable lignes(List<ColonneLigne> colonnes, List<LigneDocumentAchatDto> lignes) {
+    private static ColonneLigne<LigneCumulee> cumulee(ColonneLigne<LigneDocumentAchatDto> colonne) {
+        return new ColonneLigne<>(colonne.titre(), l -> colonne.valeur().apply(l.ligne()), colonne.aDroite());
+    }
+
+    private static <T> PdfPTable lignes(List<ColonneLigne<T>> colonnes, List<T> lignes) {
         PdfPTable table = tableau(colonnes.size());
         table.setHeaderRows(1);
-        for (ColonneLigne colonne : colonnes) {
+        for (ColonneLigne<T> colonne : colonnes) {
             table.addCell(entete(colonne.titre()));
         }
         if (lignes.isEmpty()) {
@@ -222,8 +277,8 @@ public class PaiementApprouvePdfRenderer {
             aucune.setColspan(colonnes.size());
             table.addCell(aucune);
         }
-        for (LigneDocumentAchatDto l : lignes) {
-            for (ColonneLigne colonne : colonnes) {
+        for (T l : lignes) {
+            for (ColonneLigne<T> colonne : colonnes) {
                 table.addCell(nouvelleCellule(colonne.valeur().apply(l), colonne.aDroite(), false));
             }
         }
@@ -233,16 +288,19 @@ public class PaiementApprouvePdfRenderer {
     /** Totaux, retenues selon le modèle (voir FEATURE-imp1-impression-factures.md, décision 3), net à payer. */
     private static List<LignePied> pied(Modele modele, DocumentAchatDetailDto fiche) {
         DocumentAchatListItemDto d = fiche.document();
-        List<LignePied> totaux = List.of(LignePied.de("Total HT", d.montantHT()),
-                LignePied.de("Total TVA", d.montantTVA()), LignePied.de("Total TTC", d.montantTTC()),
-                LignePied.de("Montant Régul.", fiche.regularisation()), LignePied.de("Timbre fiscal", fiche.timbreFiscal()));
-        return Stream.of(totaux, retenues(modele, fiche), List.of(LignePied.de("Net à payer", d.montantAPayer())))
-                .flatMap(List::stream).toList();
+        List<LignePied> regul = List.of(LignePied.de("Montant Régul.", fiche.regularisation()),
+                LignePied.de("Timbre fiscal", fiche.timbreFiscal()));
+        return Stream.of(totaux(d.montantHT(), d.montantTVA(), d.montantTTC()), regul, retenues(modele, fiche),
+                List.of(LignePied.de(NET_A_PAYER, d.montantAPayer()))).flatMap(List::stream).toList();
+    }
+
+    private static List<LignePied> totaux(BigDecimal ht, BigDecimal tva, BigDecimal ttc) {
+        return List.of(LignePied.de("Total HT", ht), LignePied.de("Total TVA", tva), LignePied.de("Total TTC", ttc));
     }
 
     private static List<LignePied> retenues(Modele modele, DocumentAchatDetailDto fiche) {
         RetenuesAvancesAchatDto r = fiche.retenuesAvances() == null ? SANS_RETENUE : fiche.retenuesAvances();
-        if (modele == Modele.FICHE_A_PAYER || modele.commande) {
+        if (modele == Modele.FICHE_A_PAYER || modele.sansReglement) {
             return List.of();
         }
         boolean complet = modele == Modele.FICHE_AVOIR || fiche.document().lotId() != null;
@@ -318,7 +376,11 @@ public class PaiementApprouvePdfRenderer {
     }
 
     private static String montant(BigDecimal valeur) {
-        return texte(valeur == null ? BigDecimal.ZERO : valeur) + " DH";
+        return chiffre(valeur) + " DH";
+    }
+
+    private static String chiffre(BigDecimal valeur) {
+        return texte(valeur == null ? BigDecimal.ZERO : valeur);
     }
 
     private static String nombre(BigDecimal valeur) {

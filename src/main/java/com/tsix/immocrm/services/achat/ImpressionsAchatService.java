@@ -27,7 +27,8 @@ public class ImpressionsAchatService {
 
     /** 404 si la pièce est invisible ; sinon les états dont le compte porte le droit (vide, jamais 403). */
     public List<ImpressionDisponibleDto> lister(UUID id) {
-        return EtatImpression.permis(registre.etats(fiches.fiche(id).document().nature()), droits);
+        DocumentAchatDetailDto fiche = fiches.fiche(id);
+        return EtatImpression.permis(registre.etats(fiche.document().nature()), droits, fiche);
     }
 
     /** Ordre des refus : 404 (pièce invisible) → 404 (code non proposé pour la nature) → 403 (droit). */
