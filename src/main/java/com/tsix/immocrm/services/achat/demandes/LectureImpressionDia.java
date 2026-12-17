@@ -4,11 +4,11 @@ import com.tsix.immocrm.domain.achat.MontantsPieceAchat;
 import com.tsix.immocrm.dto.achat.demandes.DemandeAchatFiche;
 import com.tsix.immocrm.entities.buy.BuySelectionGroup;
 import com.tsix.immocrm.entities.buy.BuySelectionLine;
+import com.tsix.immocrm.services.achat.EtatsProposesOmran;
 import com.tsix.immocrm.services.achat.demandes.ImpressionDia.Approvisionnement;
 import jakarta.persistence.EntityManager;
 import org.springframework.stereotype.Component;
 
-import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
 import java.util.UUID;
@@ -20,13 +20,6 @@ import static com.tsix.immocrm.services.projet.travaux.ValeursNatives.entier;
 @Component
 public class LectureImpressionDia {
 
-    // Tables absentes de certaines bases (créées par le seul test de liste) : sans elles, tous les états sont proposés.
-    private static final String TABLES_PRESENTES = "SELECT CASE WHEN OBJECT_ID('dbo.StrReport','U') IS NULL"
-            + " OR OBJECT_ID('dbo.StrStatusReport','U') IS NULL OR OBJECT_ID('dbo.AdmReportData','U') IS NULL THEN 0 ELSE 1 END";
-    private static final String ETATS_MASQUES = "SELECT DISTINCT a.Code FROM StrReport sr JOIN AdmReportData a ON a.PKey = sr.AdmReportId"
-            + " WHERE sr.StrConfigEntityId = :entite AND a.Code IS NOT NULL AND NOT EXISTS (SELECT 1 FROM StrReport s2"
-            + " JOIN StrStatusReport ssr ON ssr.StrReportId = s2.PKey WHERE s2.AdmReportId = sr.AdmReportId"
-            + " AND s2.StrConfigEntityId = :entite AND ssr.StrStatusId = :statut)";
     // BuySelectionGroup absente et BuySelectionStockLine réduite à 3 colonnes dans yesRemsTest local.
     private static final String TABLES_BORDEREAU = "SELECT CASE WHEN OBJECT_ID('dbo.BuySelectionGroup','U') IS NULL THEN 0 ELSE 1 END,"
             + " CASE WHEN COL_LENGTH('dbo.BuySelectionStockLine','Code') IS NULL THEN 0 ELSE 1 END";
@@ -39,10 +32,13 @@ public class LectureImpressionDia {
     private final PreselectionDemandeAchat preselection;
     private final BordereauDemandeAchat bordereau;
     private final LectureLettresDia lettres;
+    private final EtatsProposesOmran etatsProposes;
 
     LectureImpressionDia(EntityManager em, DemandesAchatService demandes, OffresDemandeAchat offres,
-                         PreselectionDemandeAchat preselection, BordereauDemandeAchat bordereau, LectureLettresDia lettres) {
+                         PreselectionDemandeAchat preselection, BordereauDemandeAchat bordereau, LectureLettresDia lettres,
+                         EtatsProposesOmran etatsProposes) {
         this.em = em;
+        this.etatsProposes = etatsProposes;
         this.demandes = demandes;
         this.offres = offres;
         this.preselection = preselection;
@@ -80,22 +76,9 @@ public class LectureImpressionDia {
     }
 
     private Set<String> etatsMasques(UUID id, DemandeAchatFiche fiche) {
-        Number presentes = (Number) em.createNativeQuery(TABLES_PRESENTES).getSingleResult();
-        if (presentes.intValue() == 0) {
-            return Set.of();
-        }
         List<?> entite = em.createNativeQuery("SELECT StrEntityId FROM BuySelection WHERE PKey = :id")
                 .setParameter("id", id).getResultList();
-        if (entite.isEmpty() || entite.get(0) == null) {
-            return Set.of();
-        }
-        // Paramètre null non typé refusé en SQL natif : l'UUID nul ne correspond à aucun statut.
-        UUID statut = fiche.statut() == null || fiche.statut().id() == null ? new UUID(0, 0) : fiche.statut().id();
-        Set<String> codes = new HashSet<>();
-        for (Object code : em.createNativeQuery(ETATS_MASQUES)
-                .setParameter("entite", entite.get(0)).setParameter("statut", statut).getResultList()) {
-            codes.add((String) code);
-        }
-        return codes;
+        return etatsProposes.masques(entite.isEmpty() ? null : entite.get(0),
+                fiche.statut() == null ? null : fiche.statut().id());
     }
 }
