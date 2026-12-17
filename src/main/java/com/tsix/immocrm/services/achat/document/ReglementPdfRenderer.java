@@ -128,6 +128,10 @@ public class ReglementPdfRenderer {
         });
     }
 
+    public byte[] cras(DecaissementFicheDto fiche) {
+        return CrasPdf.rendre(requetes.retenue(fiche.decaissement().id()));
+    }
+
     private Map<UUID, Piece> pieces(DecaissementFicheDto fiche) {
         return requetes.pieces(fiche.lignes().stream().map(LigneDecaissementDto::id).toList());
     }
@@ -155,7 +159,7 @@ public class ReglementPdfRenderer {
         return String.join(SEPARATEUR, valeurs.filter(v -> v != null && !v.isBlank()).distinct().toList());
     }
 
-    private static String taux(BigDecimal fraction) {
+    static String taux(BigDecimal fraction) {
         return fraction == null ? "" : texte(fraction.movePointRight(2)) + " %";
     }
 
@@ -182,7 +186,7 @@ public class ReglementPdfRenderer {
         ajouter(doc, p);
     }
 
-    private static void ligne(Document doc, String libelle, String valeur) {
+    static void ligne(Document doc, String libelle, String valeur) {
         Paragraph p = paragraphe(libelle, SECTION);
         p.add(paragraphe(valeur, NORMAL));
         p.setSpacingBefore(4);
@@ -236,7 +240,7 @@ public class ReglementPdfRenderer {
         return table;
     }
 
-    private static PdfPCell sansBord(PdfPCell cellule) {
+    static PdfPCell sansBord(PdfPCell cellule) {
         cellule.setBorder(Rectangle.NO_BORDER);
         return cellule;
     }

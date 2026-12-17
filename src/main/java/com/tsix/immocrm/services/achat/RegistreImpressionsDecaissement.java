@@ -22,7 +22,8 @@ class RegistreImpressionsDecaissement {
                         renderer::pieceReglement),
                 new EtatImpression<>("recu", "RECU", DROIT_IMPRESSION, renderer::recu),
                 new EtatImpression<>("proposition", "PROPOSITION DE PAIEMENT", DROIT_IMPRESSION,
-                        renderer::proposition));
+                        renderer::proposition),
+                new EtatImpression<>("cras", "CERTIFICAT DE RETENUE A LA SOURCE", DROIT_IMPRESSION, renderer::cras));
     }
 
     List<EtatImpression<DecaissementFicheDto>> etats() {

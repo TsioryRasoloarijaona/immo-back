@@ -16,6 +16,7 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.request.RequestPostProcessor;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.math.BigDecimal;
 import java.nio.charset.StandardCharsets;
 import java.util.Locale;
 import java.util.UUID;
@@ -48,6 +49,9 @@ class ImpressionsDecaissementPdfTest {
     private static final String PIECE_REGLEMENT = "piece-reglement";
     private static final String RECU = "recu";
     private static final String PROPOSITION = "proposition";
+    private static final String CRAS = "cras";
+    private static final String STL_SETTLEMENT = "StlSettlement";
+    private static final String CFG_TIER = "CfgTier";
     private static final String EDITE_LE = compact("Edité le");
     private static final String RIB = "011" + "780" + "0001234567890" + "12";
 
@@ -151,5 +155,79 @@ class ImpressionsDecaissementPdfTest {
                 () -> assertThat(piece).isNotEmpty().doesNotContain(EDITE_LE),
                 () -> assertThat(recu).isNotEmpty().doesNotContain(EDITE_LE),
                 () -> assertThat(proposition).isNotEmpty().doesNotContain(EDITE_LE));
+    }
+
+    // ------------------------------------------------------------------ FEATURE-imp2bis-cras.md R4 (cras)
+
+    /** Retenue du spec IMP-2 bis R4 sur RA, matricules de l'entité et du tiers, forme sociale du tiers. */
+    private void retenue(boolean personnePhysique) {
+        achat.poserSur(STL_SETTLEMENT, ra, "AmountBase", new BigDecimal("1000"));
+        achat.poserSur(STL_SETTLEMENT, ra, "RsRatio", new BigDecimal("0.1"));
+        achat.poserSur(STL_SETTLEMENT, ra, "AmountRS", new BigDecimal("100"));
+        achat.poserSur(STL_SETTLEMENT, ra, "Amount", new BigDecimal("900"));
+        achat.poserSur(STL_SETTLEMENT, ra, "RSSheetCode", "RS-001");
+        achat.poserSur("CfgCompany", c.societe(), "FiscalNumber", matriculeSociete());
+        UUID forme = UUID.randomUUID();
+        em.createNativeQuery("INSERT INTO AdmSocialForm (PKey, Code, Description, IsPerson) VALUES (:id, :code, :code, :p)")
+                .setParameter("id", forme).setParameter("code", "FS-" + c.jeton()).setParameter("p", personnePhysique)
+                .executeUpdate();
+        achat.poserSur(CFG_TIER, c.fournisseur(), "AdmSocialFormId", forme);
+        achat.poserSur(CFG_TIER, c.fournisseur(), "FiscalCode", matriculeTiers());
+        achat.poserSur(CFG_TIER, c.fournisseur(), "IDNumber", cinTiers());
+        em.clear();
+    }
+
+    private String matriculeSociete() {
+        return "MFS-" + c.jeton();
+    }
+
+    private String matriculeTiers() {
+        return "MFT-" + c.jeton();
+    }
+
+    private String cinTiers() {
+        return "IDN-" + c.jeton();
+    }
+
+    // IMP-2 bis R4 : titre, « N° RS-001 », « 10,00 % », montants brut / retenue / net, « TOTAL GENERAL », matricule
+    // fiscal de l'entité, raison sociale du tiers.
+    @Test
+    void crasR4_avecRetenue_numero_taux_montants_totalGeneral_matriculeEntite_tiers() throws Exception {
+        retenue(false);
+
+        String texte = texte(CRAS);
+
+        assertThat(texte).contains(compact("CERTIFICAT DE RETENUE"), compact("N° RS-001"), compact("10,00 %"),
+                compact("1 000,00"), "100,00", "900,00", compact("TOTAL GENERAL"), compact(matriculeSociete()),
+                compact(c.fournisseurNom()));
+    }
+
+    // IMP-2 bis R4 : tiers personne physique (AdmSocialForm.IsPerson) → « N° CIN » + IDNumber, pas son FiscalCode.
+    @Test
+    void crasR4_tiersPersonnePhysique_numeroCin_idNumber() throws Exception {
+        retenue(true);
+
+        String texte = texte(CRAS);
+
+        assertThat(texte).contains(compact("N° CIN"), compact(cinTiers())).doesNotContain(compact(matriculeTiers()));
+    }
+
+    // IMP-2 bis R4 : tiers société → « Matricule fiscal » + FiscalCode, ni « N° CIN » ni IDNumber.
+    @Test
+    void crasR4_tiersSociete_matriculeFiscal_fiscalCode() throws Exception {
+        retenue(false);
+
+        String texte = texte(CRAS);
+
+        assertThat(texte).contains(compact("Matricule fiscal"), compact(matriculeTiers()))
+                .doesNotContain(compact("N° CIN"), compact(cinTiers()));
+    }
+
+    // IMP-2 bis R4 : règlement sans retenue (RsRatio, AmountRS, RSSheetCode NULL) → 200, taux « 0,00 % », sans erreur.
+    @Test
+    void crasR4_sansRetenue_colonnesNulles_200_zero() throws Exception {
+        String texte = texte(CRAS);
+
+        assertThat(texte).contains(compact("CERTIFICAT DE RETENUE"), compact("0,00 %"));
     }
 }
