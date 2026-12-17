@@ -1,5 +1,6 @@
 package com.tsix.immocrm.services.achat.document;
 
+import com.tsix.immocrm.domain.achat.MontantsPieceAchat;
 import com.tsix.immocrm.domain.achat.MontantsPieceAchat.Totaux;
 import com.tsix.immocrm.dto.achat.demandes.DemandeAchatFiche;
 import com.tsix.immocrm.dto.achat.demandes.ElementDemandeAchat;
@@ -115,9 +116,10 @@ final class BordereauDiaPdf {
             for (Noeud n : enfants.getOrDefault(parent, List.of())) {
                 if (n.groupe() == null) {
                     BuySelectionLine l = n.ligne();
+                    MontantsPieceAchat.Ligne m = ImpressionDia.montants(l);
                     lignes.add(List.of(texte(l.getCode()), texte(l.getDescription()), texte(l.getUnity()),
-                            texte(l.getQuantity()), montant(l.getUnitPriceHT(), vierge), taux(l.getVatRatio()),
-                            montant(ImpressionDia.montants(l).totalHT(), vierge)));
+                            texte(l.getQuantity()), montant(m.prixUnitaireHTNet(), vierge), taux(l.getVatRatio()),
+                            montant(m.totalHT(), vierge)));
                 } else {
                     BuySelectionGroup g = n.groupe();
                     lignes.add(List.of(texte(g.getCode()), texte(g.getDescription()), "", "", "", "",

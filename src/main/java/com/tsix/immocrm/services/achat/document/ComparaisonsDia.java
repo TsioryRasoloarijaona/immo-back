@@ -113,7 +113,7 @@ final class ComparaisonsDia {
     }
 
     private static Colonne estimation(ImpressionDia d, String code) {
-        return new Colonne(ESTIMATION, code, d.estimation(), BuySelectionLine::getUnitPriceHT);
+        return new Colonne(ESTIMATION, code, d.estimation(), l -> ImpressionDia.montants(l).prixUnitaireHTNet());
     }
 
     private static Totaux totaux(OffreDemandeAchat o) {

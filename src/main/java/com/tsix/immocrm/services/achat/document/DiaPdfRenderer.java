@@ -5,18 +5,14 @@ import com.tsix.immocrm.dto.achat.demandes.DatesDemandeAchat;
 import com.tsix.immocrm.dto.achat.demandes.DemandeAchatFiche;
 import com.tsix.immocrm.dto.achat.demandes.ElementDemandeAchat;
 import com.tsix.immocrm.dto.achat.demandes.FournisseurDemandeAchat;
-import com.tsix.immocrm.dto.achat.demandes.LigneOffreDemandeAchat;
 import com.tsix.immocrm.dto.achat.demandes.OffreDemandeAchat;
-import com.tsix.immocrm.entities.buy.BuySelectionLine;
 import com.tsix.immocrm.services.achat.demandes.ImpressionDia;
 import com.tsix.immocrm.web.export.MiseEnPagePdf;
 import org.openpdf.text.Document;
 import org.openpdf.text.PageSize;
 import org.openpdf.text.Rectangle;
-import org.openpdf.text.pdf.PdfPTable;
 import org.springframework.stereotype.Component;
 
-import java.math.BigDecimal;
 import java.text.DecimalFormat;
 import java.text.DecimalFormatSymbols;
 import java.time.Clock;
@@ -24,13 +20,10 @@ import java.time.LocalDate;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.Collections;
-import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
-import java.util.Map;
 import java.util.Optional;
 import java.util.function.Consumer;
-import java.util.stream.Collectors;
 
 import static com.tsix.immocrm.services.achat.document.ReglementPdfRenderer.champs;
 import static com.tsix.immocrm.services.achat.document.ReglementPdfRenderer.section;
@@ -51,7 +44,6 @@ public class DiaPdfRenderer {
     private static final String FOURNISSEUR = "Fournisseur";
     private static final String CODE = "Code";
     private static final String PROJET = "Projet";
-    private static final String TOTAL_HT = "Total HT";
     static final String ESTIMATION = "ESTIMATION";
     private static final DateTimeFormatter JOUR_DATE = DateTimeFormatter.ofPattern("EEEE dd/MM/yyyy", Locale.FRENCH);
 
@@ -164,10 +156,6 @@ public class DiaPdfRenderer {
 
     public byte[] comparaisonPonderee(ImpressionDia d) {
         return rendre(PageSize.A4.rotate(), ComparaisonsDia.ponderee(d));
-    }
-
-    private byte[] squelette(Rectangle page, String titre, ImpressionDia d) {
-        return rendre(page, doc -> titre(doc, titre + " " + texte(d.fiche().code())));
     }
 
     /** Texte du modèle BuySelectionSupplierChoice repris tel quel (décision 4) ; champs spécifiques absents → « — ». */

@@ -20,7 +20,11 @@ public final class MontantsPieceAchat {
 
         /** {@code UnitPriceTTC} stocké : PU HT net × (1 + TVA). */
         public BigDecimal prixTTC() {
-            return calcul().prixUnitaireHTNet().multiply(BigDecimal.ONE.add(zero(tva)));
+            return prixUnitaireHTNet().multiply(BigDecimal.ONE.add(zero(tva)));
+        }
+
+        public BigDecimal prixUnitaireHTNet() {
+            return calcul().prixUnitaireHTNet();
         }
 
         public BigDecimal totalHT() {
