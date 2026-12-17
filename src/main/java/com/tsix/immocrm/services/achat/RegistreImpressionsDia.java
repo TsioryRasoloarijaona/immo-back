@@ -15,7 +15,12 @@ class RegistreImpressionsDia {
 
     private static final Map<String, String> CODES_OMRAN = Map.of(
             RegistreImpressionsAchat.FICHE, "BuySelectionFiche",
+            "bordereau-prix", "BuySelectionPriceSchedule",
+            "bordereau-prix-vierge", "BuySelectionPriceScheduleEmpty",
+            "lettres-consultation", "BuySelectionConsultLetterList",
             "comparaison", "BuySelectionComparaison",
+            "comparaison-differences", "BuySelectionComparaisonDifferences",
+            "comparaison-ponderee", "BuySelectionComparaisonPondere",
             "ouverture-plis", "BuySelectionOuvertureDesPlis",
             "choix-fournisseur", "BuySelectionSupplierChoice");
 
@@ -25,7 +30,17 @@ class RegistreImpressionsDia {
         etats = List.of(
                 new EtatImpression<>(RegistreImpressionsAchat.FICHE, RegistreImpressionsAchat.LIBELLE_FICHE,
                         DROIT_IMPRESSION, renderer::fiche),
+                new EtatImpression<>("bordereau-prix", "BORDEREAU DES PRIX", DROIT_IMPRESSION,
+                        renderer::bordereauPrix),
+                new EtatImpression<>("bordereau-prix-vierge", "BORDEREAU DES PRIX VIERGE", DROIT_IMPRESSION,
+                        renderer::bordereauPrixVierge),
+                new EtatImpression<>("lettres-consultation", "LETTRES DE CONSULTATION", DROIT_IMPRESSION,
+                        renderer::lettresConsultation),
                 new EtatImpression<>("comparaison", "COMPARAISON", DROIT_IMPRESSION, renderer::comparaison),
+                new EtatImpression<>("comparaison-differences", "COMPARAISON DES DIFFERENCES", DROIT_IMPRESSION,
+                        renderer::comparaisonDifferences),
+                new EtatImpression<>("comparaison-ponderee", "COMPARAISON PONDERE", DROIT_IMPRESSION,
+                        renderer::comparaisonPonderee),
                 new EtatImpression<>("ouverture-plis", "TABLEAU D'OUVERTURE DES PLIS", DROIT_IMPRESSION,
                         renderer::ouverturePlis),
                 new EtatImpression<>("choix-fournisseur", "CHOIX DU FOURNISSEUR", DROIT_IMPRESSION,

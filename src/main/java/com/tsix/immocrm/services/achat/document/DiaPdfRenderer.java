@@ -5,18 +5,14 @@ import com.tsix.immocrm.dto.achat.demandes.DatesDemandeAchat;
 import com.tsix.immocrm.dto.achat.demandes.DemandeAchatFiche;
 import com.tsix.immocrm.dto.achat.demandes.ElementDemandeAchat;
 import com.tsix.immocrm.dto.achat.demandes.FournisseurDemandeAchat;
-import com.tsix.immocrm.dto.achat.demandes.LigneOffreDemandeAchat;
 import com.tsix.immocrm.dto.achat.demandes.OffreDemandeAchat;
-import com.tsix.immocrm.entities.buy.BuySelectionLine;
 import com.tsix.immocrm.services.achat.demandes.ImpressionDia;
 import com.tsix.immocrm.web.export.MiseEnPagePdf;
 import org.openpdf.text.Document;
 import org.openpdf.text.PageSize;
 import org.openpdf.text.Rectangle;
-import org.openpdf.text.pdf.PdfPTable;
 import org.springframework.stereotype.Component;
 
-import java.math.BigDecimal;
 import java.text.DecimalFormat;
 import java.text.DecimalFormatSymbols;
 import java.time.Clock;
@@ -24,13 +20,10 @@ import java.time.LocalDate;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.Collections;
-import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
-import java.util.Map;
 import java.util.Optional;
 import java.util.function.Consumer;
-import java.util.stream.Collectors;
 
 import static com.tsix.immocrm.services.achat.document.ReglementPdfRenderer.champs;
 import static com.tsix.immocrm.services.achat.document.ReglementPdfRenderer.section;
@@ -51,12 +44,8 @@ public class DiaPdfRenderer {
     private static final String FOURNISSEUR = "Fournisseur";
     private static final String CODE = "Code";
     private static final String PROJET = "Projet";
-    private static final String TOTAL_HT = "Total HT";
-    private static final String ESTIMATION = "ESTIMATION";
+    static final String ESTIMATION = "ESTIMATION";
     private static final DateTimeFormatter JOUR_DATE = DateTimeFormatter.ofPattern("EEEE dd/MM/yyyy", Locale.FRENCH);
-    private static final Comparator<OffreDemandeAchat> PAR_HT = Comparator
-            .comparing(OffreDemandeAchat::totalHT, Comparator.nullsFirst(Comparator.naturalOrder()))
-            .thenComparing(OffreDemandeAchat::code, Comparator.nullsFirst(Comparator.naturalOrder()));
 
     private final Clock horloge;
 
@@ -106,23 +95,7 @@ public class DiaPdfRenderer {
     }
 
     public byte[] comparaison(ImpressionDia d) {
-        DemandeAchatFiche f = d.fiche();
-        List<OffreDemandeAchat> offres = d.offres().stream().sorted(PAR_HT).toList();
-        return rendre(PageSize.A4.rotate(), doc -> {
-            titre(doc, "COMPARAISON");
-            ajouter(doc, champs("Entité", el(f.societe()), PROJET, el(f.projet()),
-                    "Demande interne d'achat", texte(f.code()) + " " + texte(f.description())));
-            List<List<String>> lignes = new ArrayList<>(offres.stream()
-                    .map(o -> List.of(el(o.fournisseur()), v(o.code()), v(o.totalHT()), v(o.totalTVA()),
-                            v(o.totalTTC()))).toList());
-            Totaux e = d.estimation();
-            lignes.add(List.of(ESTIMATION, "", v(e.ht()), texte(e.tva()), v(e.ttc())));
-            ajouter(doc, tableau(List.of(FOURNISSEUR, "Offre", "Montant HT", "TVA", "Montant TTC"), lignes));
-            if (!d.lignes().isEmpty()) {
-                section(doc, "Bordereau");
-                ajouter(doc, croise(offres, d.lignes()));
-            }
-        });
+        return rendre(PageSize.A4.rotate(), ComparaisonsDia.comparaison(d));
     }
 
     public byte[] ouverturePlis(ImpressionDia d) {
@@ -165,6 +138,26 @@ public class DiaPdfRenderer {
         });
     }
 
+    public byte[] bordereauPrix(ImpressionDia d) {
+        return BordereauDiaPdf.rendre(d, "BORDEREAU DES PRIX", false, MiseEnPagePdf.editeLe(horloge));
+    }
+
+    public byte[] bordereauPrixVierge(ImpressionDia d) {
+        return BordereauDiaPdf.rendre(d, "BORDEREAU DES PRIX VIERGE", true, MiseEnPagePdf.editeLe(horloge));
+    }
+
+    public byte[] lettresConsultation(ImpressionDia d) {
+        return LettresConsultationPdf.rendre(d, MiseEnPagePdf.editeLe(horloge));
+    }
+
+    public byte[] comparaisonDifferences(ImpressionDia d) {
+        return rendre(PageSize.A4.rotate(), ComparaisonsDia.differences(d));
+    }
+
+    public byte[] comparaisonPonderee(ImpressionDia d) {
+        return rendre(PageSize.A4.rotate(), ComparaisonsDia.ponderee(d));
+    }
+
     /** Texte du modèle BuySelectionSupplierChoice repris tel quel (décision 4) ; champs spécifiques absents → « — ». */
     private void lettre(Document doc, FournisseurDemandeAchat s, String dateOffre, String montant) {
         ajouter(doc, paragraphe("La Présidente Directrice Générale de la Société", SECTION));
@@ -186,30 +179,6 @@ public class DiaPdfRenderer {
         ajouter(doc, paragraphe("Veuillez agréer Monsieur, mes salutations distinguées", NORMAL));
     }
 
-    /** Lignes du bordereau × fournisseurs : PU HT net de la ligne d'offre de même code, Total HT = PU × quantité de la DIA. */
-    private static PdfPTable croise(List<OffreDemandeAchat> offres, List<BuySelectionLine> lignes) {
-        List<String> entetes = new ArrayList<>(List.of(CODE, "Description", "Unité", "Quantité"));
-        offres.forEach(o -> entetes.addAll(List.of(el(o.fournisseur()) + " PU HT", TOTAL_HT)));
-        entetes.addAll(List.of(ESTIMATION + " PU HT", TOTAL_HT));
-        List<Map<String, BigDecimal>> prix = offres.stream().map(o -> o.lignes().stream()
-                .filter(l -> l.code() != null && l.prixApresRemiseHT() != null)
-                .collect(Collectors.toMap(LigneOffreDemandeAchat::code, LigneOffreDemandeAchat::prixApresRemiseHT,
-                        (a, b) -> a))).toList();
-        return tableau(entetes, lignes.stream().map(l -> {
-            List<String> r = new ArrayList<>(List.of(v(l.getCode()), v(l.getDescription()), v(l.getUnity()),
-                    v(l.getQuantity())));
-            prix.forEach(p -> r.addAll(prixEtTotal(p.get(l.getCode()), l.getQuantity())));
-            r.addAll(prixEtTotal(l.getUnitPriceHT(), l.getQuantity()));
-            return r;
-        }).toList());
-    }
-
-    // voir FEATURE-imp5b-impression-dia.md « COMPARAISON » : le modèle OMRAN multiplie par la quantité de la DIA.
-    private static List<String> prixEtTotal(BigDecimal pu, BigDecimal quantite) {
-        BigDecimal total = pu == null || quantite == null ? null : pu.multiply(quantite);
-        return List.of(v(pu), v(total));
-    }
-
     /** Modèle OMRAN « ### ### ##0.000 » : milliers séparés par une espace. */
     private static DecimalFormat montantLettre() {
         DecimalFormatSymbols s = DecimalFormatSymbols.getInstance(Locale.FRANCE);
@@ -221,7 +190,7 @@ public class DiaPdfRenderer {
         return MiseEnPagePdf.rendre(page, MiseEnPagePdf.editeLe(horloge), corps);
     }
 
-    private static String el(ElementDemandeAchat e) {
+    static String el(ElementDemandeAchat e) {
         if (e == null) {
             return VIDE;
         }
@@ -229,7 +198,7 @@ public class DiaPdfRenderer {
     }
 
     /** Valeur imprimée ; vide → « — » (les dates passent par {@code texte} : vides en blanc). */
-    private static String v(Object valeur) {
+    static String v(Object valeur) {
         String t = texte(valeur);
         return t.isBlank() ? VIDE : t;
     }

@@ -138,7 +138,7 @@ class ImpressionsDiaRevue2Test {
         SoftAssertions s = new SoftAssertions();
         s.assertThat(listeSans.getStatus()).isEqualTo(200);
         s.assertThat(corps(listeSans)).isEqualTo("[]");
-        s.assertThat(codesAvec).containsExactlyElementsOf(ETATS);
+        s.assertThat(codesAvec).hasSize(9).containsSubsequence(ETATS);
         for (String etat : ETATS) {
             s.assertThat(appel(IMPRESSION, sansConfidentiel, dia, etat).getStatus()).as(etat + " sans").isEqualTo(403);
             s.assertThat(appel(IMPRESSION, tout, dia, etat).getStatus()).as(etat + " avec").isEqualTo(200);
