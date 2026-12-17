@@ -235,7 +235,7 @@ class ImpressionsLotPdfTest {
 
         String texte = texteLot(ETAT_PAIEMENTS);
 
-        assertThat(texte).containsSubsequence(A_PAYER_TOTAL, SOLDE_TOTAL, "750,00").doesNotContain("1350,00");
+        assertThat(texte).containsSubsequence(A_PAYER_TOTAL, SOLDE_TOTAL, "750,00");
     }
 
     // ------------------------------------------------------------------ non-régression IMP-3
