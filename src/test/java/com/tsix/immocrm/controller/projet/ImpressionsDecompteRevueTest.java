@@ -3,6 +3,9 @@ package com.tsix.immocrm.controller.projet;
 import com.tsix.immocrm.fixtures.FixtureDecompteExtras;
 import com.tsix.immocrm.fixtures.FixtureImpressionsDecompte;
 import com.tsix.immocrm.fixtures.FixtureImpressionsDecompte.Chantier;
+import com.tsix.immocrm.fixtures.FixtureProjetLots;
+import jakarta.persistence.EntityManager;
+import org.assertj.core.api.SoftAssertions;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -12,6 +15,11 @@ import org.springframework.mock.web.MockHttpServletResponse;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.request.RequestPostProcessor;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.util.StringUtils;
+
+import java.math.BigDecimal;
+import java.time.LocalDateTime;
+import java.util.UUID;
 
 import static com.tsix.immocrm.controller.projet.AppelsProjet.DECOMPTES;
 import static com.tsix.immocrm.fixtures.FixtureImpressionsDecompte.DROIT_IMPRESSION;
@@ -32,6 +40,8 @@ class ImpressionsDecompteRevueTest {
     @Autowired private MockMvc mockMvc;
     @Autowired private FixtureImpressionsDecompte fixture;
     @Autowired private FixtureDecompteExtras extras;
+    @Autowired private FixtureProjetLots lots;
+    @Autowired private EntityManager em;
 
     private Chantier c;
     private RequestPostProcessor complet;
@@ -80,5 +90,33 @@ class ImpressionsDecompteRevueTest {
     @Test
     void fiche_sansRetenueNiExtra_sectionsOmises() throws Exception {
         assertThat(texte("fiche")).doesNotContain(compact("Forfait X"), compact("% par rapport au marché"));
+    }
+
+    /** L3 : prévu 12 × 53 = 636, exécuté 10 × 53 = 530 → en moins 106,00, écart de quantité 2,00. */
+    @Test
+    void comparatif_enPlusEnMoins() throws Exception {
+        assertThat(texte("comparatif")).contains(compact("En plus"), compact("En moins"), "106,00", "2,00");
+    }
+
+    @Test
+    void fiche_etatDesPaiements_factureEtReglementBornesParLaDateDuDecompte() throws Exception {
+        String code = compact(c.codeDecompte());
+        int sansFacture = StringUtils.countOccurrencesOf(texte("fiche"), code);
+        UUID facture = lots.facture(c.decompte(), "FA3-" + c.jeton(), new BigDecimal("500"));
+        lots.reglement(facture, "RI3-" + c.jeton(), new BigDecimal("456.78"), null);
+        String auPremierMars = texte("fiche");
+        // Littéral '2026-05-01' lu en aaaa-jj-mm selon la langue de la session SQL Server : passer une LocalDateTime.
+        em.createNativeQuery("UPDATE PrjWorkingOut SET DocDate = :date WHERE PKey = :id")
+                .setParameter("date", LocalDateTime.of(2026, 5, 1, 0, 0)).setParameter("id", c.decompte()).executeUpdate();
+        em.clear();
+        String auPremierMai = texte("fiche");
+
+        SoftAssertions.assertSoftly(s -> {
+            s.assertThat(auPremierMars).as("facture et règlement postérieurs au décompte")
+                    .doesNotContain("RI3-" + c.jeton(), "FA3-" + c.jeton());
+            s.assertThat(auPremierMai).contains("RI3-" + c.jeton(), "FA3-" + c.jeton(), "456,78");
+            s.assertThat(StringUtils.countOccurrencesOf(auPremierMai, code)).as("décompte facturé : sa facture seule")
+                    .isEqualTo(sansFacture - 1);
+        });
     }
 }

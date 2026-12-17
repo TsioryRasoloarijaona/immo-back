@@ -14,6 +14,7 @@ import com.tsix.immocrm.web.export.MiseEnPagePdf;
 import org.openpdf.text.Document;
 import org.openpdf.text.PageSize;
 import org.openpdf.text.Rectangle;
+import org.openpdf.text.pdf.PdfPCell;
 import org.openpdf.text.pdf.PdfPTable;
 import org.springframework.stereotype.Component;
 
@@ -21,6 +22,7 @@ import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.Clock;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 import java.util.Objects;
 import java.util.Set;
@@ -30,7 +32,6 @@ import java.util.stream.Collectors;
 
 import static com.tsix.immocrm.services.achat.document.ReglementPdfRenderer.cadre;
 import static com.tsix.immocrm.services.achat.document.ReglementPdfRenderer.section;
-import static com.tsix.immocrm.services.achat.document.ReglementPdfRenderer.tableau;
 import static com.tsix.immocrm.services.achat.document.ReglementPdfRenderer.titre;
 import static com.tsix.immocrm.web.export.MiseEnPagePdf.NORMAL;
 import static com.tsix.immocrm.web.export.MiseEnPagePdf.SECTION;
@@ -53,6 +54,11 @@ public class DecomptePdfRenderer {
     private static final String TVA = "TVA";
     private static final String NUMERO = "N°";
     private static final String RETENUES_FORFAITAIRES = "Retenues forfaitaires";
+    private static final String PREVUS = "Prévus";
+    private static final String EN_PLUS = "En plus";
+    private static final String EN_MOINS = "En moins";
+    private static final List<String> COMPARATIF_SOUS_ENTETES = List.of(PREVUS, "Exécutés", EN_PLUS, EN_MOINS, PREVUS,
+            "Exécutés", PREVUS, "Faites", EN_PLUS, EN_MOINS);
 
     private final Clock horloge;
 
@@ -84,7 +90,8 @@ public class DecomptePdfRenderer {
             section(doc, "Résultat du décompte");
             ajouter(doc, chiffres(List.of(DESIGNATION, "MHT", TVA, "MTTC"), resultat(d), 1));
             section(doc, "Etat des paiements des décomptes");
-            ajouter(doc, tableau(List.of("Date", "Description", "A payer", "Payé", "Solde"), paiements(d.paiements())));
+            ajouter(doc, chiffres(List.of("Date", "Description", "A payer", "Payé", "Solde"), paiements(d.paiements()),
+                    2));
         });
     }
 
@@ -104,8 +111,8 @@ public class DecomptePdfRenderer {
 
     public byte[] comparatif(ImpressionDecompte d) {
         return rendre(PageSize.A4.rotate(), d, List.of(), doc -> {
-            List<Rang> groupes = d.arbre().stream().filter(rang -> rang.ligne() == null).toList();
-            List<Ligne> lignes = d.arbre().stream().map(Rang::ligne).filter(Objects::nonNull).toList();
+            List<Rang> groupes = d.comparatif().stream().filter(rang -> rang.ligne() == null).toList();
+            List<Ligne> lignes = d.comparatif().stream().map(Rang::ligne).filter(Objects::nonNull).toList();
             Set<UUID> connus = groupes.stream().map(Rang::groupe).collect(Collectors.toSet());
             for (Rang g : groupes) {
                 chapitre(doc, texte(g.description()),
@@ -113,8 +120,6 @@ public class DecomptePdfRenderer {
             }
             chapitre(doc, "Sans chapitre", lignes.stream()
                     .filter(l -> l.groupe() == null || !connus.contains(l.groupe())).toList());
-            ajouter(doc, tableau(List.of("Total général", "Dépense prévue", "Dépense réalisée", "Écart"),
-                    List.of(totaux(lignes))));
         });
     }
 
@@ -143,12 +148,16 @@ public class DecomptePdfRenderer {
         PdfPTable table = cadre(entetes.size());
         table.setHeaderRows(1);
         entetes.forEach(t -> table.addCell(entete(t)));
+        remplir(table, lignes, premiereChiffree);
+        return table;
+    }
+
+    private static void remplir(PdfPTable table, List<List<String>> lignes, int premiereChiffree) {
         lignes.forEach(l -> {
             for (int i = 0; i < l.size(); i++) {
                 table.addCell(nouvelleCellule(l.get(i), i >= premiereChiffree, false));
             }
         });
-        return table;
     }
 
     private static List<String> situation(Rang rang) {
@@ -287,45 +296,73 @@ public class DecomptePdfRenderer {
         return retenues.stream().map(r -> z(r.montant())).reduce(BigDecimal.ZERO, BigDecimal::add);
     }
 
-    /** Solde courant : Σ à payer − Σ payé, dans l'ordre des décomptes. */
+    /** Solde courant : Σ à payer − Σ payé, dans l'ordre des dates ; ligne Total. */
     private static List<List<String>> paiements(List<Paiement> paiements) {
         List<List<String>> lignes = new ArrayList<>();
-        BigDecimal solde = BigDecimal.ZERO;
+        BigDecimal aPayer = BigDecimal.ZERO;
+        BigDecimal paye = BigDecimal.ZERO;
         for (Paiement p : paiements) {
-            solde = solde.add(z(p.aPayer())).subtract(z(p.paye()));
+            aPayer = aPayer.add(z(p.aPayer()));
+            paye = paye.add(z(p.paye()));
             lignes.add(List.of(texte(p.date()), texte(p.description()), texte(p.aPayer()), texte(p.paye()),
-                    texte(solde)));
+                    texte(aPayer.subtract(paye))));
         }
+        lignes.add(List.of("", "Total", texte(aPayer), texte(paye), texte(aPayer.subtract(paye))));
         return lignes;
     }
 
+    /** Chapitre du comparatif (modèle PrjWorkingOutWithoutDecompositionComparaison) ; « En moins » en valeur absolue. */
     private static void chapitre(Document doc, String libelle, List<Ligne> lignes) {
         if (lignes.isEmpty()) {
             return;
         }
         section(doc, libelle);
+        PdfPTable table = cadre(COMPARATIF_SOUS_ENTETES.size() + 3);
+        table.setHeaderRows(2);
+        for (String t : List.of(CODE, DESIGNATION, UNITE)) {
+            PdfPCell c = entete(t);
+            c.setRowspan(2);
+            table.addCell(c);
+        }
+        for (String t : List.of("Quantité", "DIFFERENCES", "P.U.H.T", "DEPENSES", "SOMME DEPENSES")) {
+            PdfPCell c = entete(t);
+            c.setColspan(2);
+            table.addCell(c);
+        }
+        COMPARATIF_SOUS_ENTETES.forEach(t -> table.addCell(entete(t)));
         List<List<String>> rangees = new ArrayList<>(lignes.stream().map(DecomptePdfRenderer::comparaison).toList());
-        List<String> t = totaux(lignes);
-        rangees.add(List.of("", "Sous total chapitre " + libelle, "", "", "", t.get(1), "", t.get(2), t.get(3)));
-        ajouter(doc, tableau(List.of(CODE, DESIGNATION, "Unité", "Qté prévue", "PU prévu", "Dépense prévue",
-                "Qté réalisée", "Dépense réalisée", "Écart"), rangees));
+        Ecarts t = lignes.stream().map(Ecarts::de).reduce(Ecarts.NUL, Ecarts::plus);
+        List<String> sousTotal = new ArrayList<>(Collections.nCopies(9, ""));
+        sousTotal.set(1, "Sous total chapitre " + libelle);
+        sousTotal.addAll(List.of(texte(t.prevue()), texte(t.faite()), texte(t.enPlus()), texte(t.enMoins().abs())));
+        rangees.add(sousTotal);
+        remplir(table, rangees, 3);
+        ajouter(doc, table);
     }
 
     private static List<String> comparaison(Ligne l) {
-        BigDecimal prevue = prevue(l);
+        Ecarts e = Ecarts.de(l);
+        BigDecimal ecartQuantite = z(l.quantiteCumulee()).subtract(z(l.quantitePrevue()));
         return List.of(texte(l.code()), texte(l.description()), texte(l.unite()), texte(l.quantitePrevue()),
-                texte(l.prixPrevu()), texte(prevue), texte(l.quantiteCumulee()), texte(l.totalHT()),
-                texte(prevue.subtract(z(l.totalHT()))));
+                texte(l.quantiteCumulee()), texte(ecartQuantite.max(BigDecimal.ZERO)),
+                texte(ecartQuantite.min(BigDecimal.ZERO).abs()), texte(l.prixPrevu()), texte(l.prixHT()),
+                texte(e.prevue()), texte(e.faite()), texte(e.enPlus()), texte(e.enMoins().abs()));
     }
 
-    private static List<String> totaux(List<Ligne> lignes) {
-        BigDecimal prevue = lignes.stream().map(DecomptePdfRenderer::prevue).reduce(BigDecimal.ZERO, BigDecimal::add);
-        BigDecimal realisee = lignes.stream().map(l -> z(l.totalHT())).reduce(BigDecimal.ZERO, BigDecimal::add);
-        return List.of("", texte(prevue), texte(realisee), texte(prevue.subtract(realisee)));
-    }
+    /** Dépenses prévue (Qté prévue × PU prévu) et faite (PU exécuté × Qté exécutée), écart réparti en plus / en moins. */
+    private record Ecarts(BigDecimal prevue, BigDecimal faite, BigDecimal enPlus, BigDecimal enMoins) {
+        static final Ecarts NUL = new Ecarts(BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO);
 
-    private static BigDecimal prevue(Ligne l) {
-        return z(l.quantitePrevue()).multiply(z(l.prixPrevu()));
+        static Ecarts de(Ligne l) {
+            BigDecimal prevue = z(l.quantitePrevue()).multiply(z(l.prixPrevu()));
+            BigDecimal faite = z(l.prixHT()).multiply(z(l.quantiteCumulee()));
+            BigDecimal ecart = faite.subtract(prevue);
+            return new Ecarts(prevue, faite, ecart.max(BigDecimal.ZERO), ecart.min(BigDecimal.ZERO));
+        }
+
+        Ecarts plus(Ecarts o) {
+            return new Ecarts(prevue.add(o.prevue), faite.add(o.faite), enPlus.add(o.enPlus), enMoins.add(o.enMoins));
+        }
     }
 
     private static BigDecimal z(BigDecimal v) {

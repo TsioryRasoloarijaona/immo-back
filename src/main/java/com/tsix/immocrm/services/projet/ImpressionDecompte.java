@@ -11,10 +11,12 @@ import java.util.UUID;
 
 /**
  * Tout ce que les trois impressions d'un décompte lisent, chargé une fois (FEATURE-imp3-impression-decomptes.md R4).
- * {@code arbre} : groupes puis lignes en ordre d'affichage, sans le groupe racine du lot.
+ * {@code arbre} : groupes puis lignes en ordre d'affichage, sans le groupe racine du lot ; {@code comparatif} : même
+ * forme, une ligne par ligne du bordereau du lot (exécuté 0 sans ligne de décompte).
  */
 public record ImpressionDecompte(DecompteDetailDto fiche, EnTete entete, TrioDto marche, CumulsDecompte cumuls,
-                                 Retenues retenues, List<Rang> arbre, List<Paiement> paiements, BigDecimal tvaLot) {
+                                 Retenues retenues, List<Rang> arbre, List<Paiement> paiements, BigDecimal tvaLot,
+                                 List<Rang> comparatif) {
 
     public record EnTete(String societe, String projet, String description) {
     }
