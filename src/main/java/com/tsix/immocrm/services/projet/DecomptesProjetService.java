@@ -59,7 +59,7 @@ public class DecomptesProjetService {
     private static final FacturesDecomptes.Facture SANS_FACTURE =
             new FacturesDecomptes.Facture(null, null, null, null, null, null, false, SoldeDocumentAchat.de(null, null));
     private static final AvancementDecomptes.Avancement SANS_AVANCEMENT =
-            new AvancementDecomptes.Avancement(BigDecimal.ZERO, BigDecimal.ZERO);
+            new AvancementDecomptes.Avancement(BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO);
     private static final String DESCRIPTION = "description";
     private static final String CODE = "code";
     private static final String ID = "id";
