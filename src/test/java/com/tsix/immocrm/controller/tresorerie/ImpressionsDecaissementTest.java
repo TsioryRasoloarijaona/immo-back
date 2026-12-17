@@ -47,6 +47,7 @@ class ImpressionsDecaissementTest {
     private static final String DROIT_IMPRESSION = "Yes.Stl.Front.Debit.SettlementList.toolPrint";
     private static final String FICHE = "fiche";
     private static final String CRAS = "cras";
+    private static final String INCONNU = "inconnu";
     private static final String ROUTE_ABSENTE = "No static resource";
     private static final String TEMOIN = "témoin : %s";
 
@@ -98,17 +99,19 @@ class ImpressionsDecaissementTest {
 
     // ------------------------------------------------------------------ R1 liste des impressions
 
-    // R1 : décaissement visible → [fiche, piece-reglement, recu, proposition], libellés OMRAN (proposition corrigée).
+    // R1 (IMP-2 bis) : décaissement visible → [fiche, piece-reglement, recu, proposition, cras], libellés OMRAN
+    // (proposition corrigée), le 5ᵉ « CERTIFICAT DE RETENUE A LA SOURCE ».
     @Test
-    void r1_decaissementVisible_quatreEtatsDansLOrdre_avecLibelles() throws Exception {
+    void r1_decaissementVisible_cinqEtatsDansLOrdre_crasEnDernier_avecLibelles() throws Exception {
         Reponse r = lister(complet, ra);
 
         assertThat(r.statut()).as(r.corps()).isEqualTo(200);
         assertAll(
                 () -> assertThat(textes(r, "$[*].code"))
-                        .containsExactly(FICHE, "piece-reglement", "recu", "proposition"),
+                        .containsExactly(FICHE, "piece-reglement", "recu", "proposition", CRAS),
                 () -> assertThat(textes(r, "$[*].libelle"))
-                        .containsExactly("FICHE", "PIECE DE REGLEMENT", "RECU", "PROPOSITION DE PAIEMENT"));
+                        .containsExactly("FICHE", "PIECE DE REGLEMENT", "RECU", "PROPOSITION DE PAIEMENT",
+                                "CERTIFICAT DE RETENUE A LA SOURCE"));
     }
 
     // R1 : droit d'écran sans droit d'impression → 200 [] (jamais 403).
@@ -147,9 +150,9 @@ class ImpressionsDecaissementTest {
 
     // ------------------------------------------------------------------ R2 impression : 200 sur les 4 codes
 
-    // R2 : 200 application/pdf inline, nom « <code>-<code règlement, / → ->.pdf ».
+    // R2 : 200 application/pdf inline, nom « <code>-<code règlement, / → ->.pdf » ; IMP-2 bis R2 : cras inclus.
     @ParameterizedTest(name = "{0}")
-    @ValueSource(strings = {FICHE, "piece-reglement", "recu", "proposition"})
+    @ValueSource(strings = {FICHE, "piece-reglement", "recu", "proposition", CRAS})
     void r2_chaqueCode_200_pdf_nomDeFichier(String code) throws Exception {
         MockHttpServletResponse r = imprimer(complet, ra, code);
 
@@ -190,12 +193,12 @@ class ImpressionsDecaissementTest {
                 () -> assertThat(estPdf(refus.getContentAsByteArray())).isFalse());
     }
 
-    // R2.1 avant R2.2 : sans droit d'écran, code « cras » → 403 (refus de la fiche d'abord) ; témoin 404 « cras » avec
-    // les droits.
+    // R2.1 avant R2.2 : sans droit d'écran, code inconnu → 403 (refus de la fiche d'abord) ; témoin 404 du code
+    // inconnu avec les droits. (IMP-2 bis : « cras » n'est plus inconnu.)
     @Test
     void r2_1_sansDroitEcran_codeInconnu_403_avant404() throws Exception {
-        MockHttpServletResponse temoin = imprimer(complet, ra, CRAS);
-        MockHttpServletResponse refus = imprimer(avec("IMR2"), ra, CRAS);
+        MockHttpServletResponse temoin = imprimer(complet, ra, INCONNU);
+        MockHttpServletResponse refus = imprimer(avec("IMR2"), ra, INCONNU);
 
         assertAll(
                 () -> assertThat(temoin.getStatus()).as(TEMOIN, corps(temoin)).isEqualTo(404),
@@ -217,9 +220,9 @@ class ImpressionsDecaissementTest {
                 () -> assertThat(refus.getStatus()).isEqualTo(404));
     }
 
-    // R2.2 : code « cras » (hors lot) ou inconnu → 404 ; témoin 200 « fiche ».
+    // R2.2 : code hors registre → 404 ; témoin 200 « fiche ». (IMP-2 bis : « cras » remplacé par « retenue ».)
     @ParameterizedTest(name = "{0}")
-    @ValueSource(strings = {CRAS, "inconnu"})
+    @ValueSource(strings = {"retenue", INCONNU})
     void r2_2_codeHorsRegistre_404(String code) throws Exception {
         MockHttpServletResponse temoin = imprimer(complet, ra, FICHE);
         MockHttpServletResponse refus = imprimer(complet, ra, code);
@@ -231,13 +234,13 @@ class ImpressionsDecaissementTest {
                 () -> assertThat(estPdf(refus.getContentAsByteArray())).isFalse());
     }
 
-    // R2.2 avant R2.3 : code « cras », compte sans droit d'impression → 404 (pas 403) ; témoin 403 « fiche ».
+    // R2.2 avant R2.3 : code inconnu, compte sans droit d'impression → 404 (pas 403) ; témoin 403 « fiche ».
     @Test
     void r2_2_codeHorsRegistreSansDroit_404_avant403() throws Exception {
         RequestPostProcessor sansImpression = avec("IMR4", FixtureTresorerie.DROIT_DECAISSEMENTS);
 
         MockHttpServletResponse temoin = imprimer(sansImpression, ra, FICHE);
-        MockHttpServletResponse refus = imprimer(sansImpression, ra, CRAS);
+        MockHttpServletResponse refus = imprimer(sansImpression, ra, INCONNU);
 
         assertAll(
                 () -> assertThat(temoin.getStatus()).as(TEMOIN, corps(temoin)).isEqualTo(403),
@@ -262,5 +265,34 @@ class ImpressionsDecaissementTest {
                 () -> assertThat(recu.getStatus()).isEqualTo(403),
                 () -> assertThat(proposition.getStatus()).isEqualTo(403),
                 () -> assertThat(estPdf(fiche.getContentAsByteArray())).isFalse());
+    }
+
+    // ------------------------------------------------------------------ IMP-2 bis R2 : refus sur cras
+
+    // IMP-2 bis R2 : cras sur un décaissement inconnu ou invisible → 404 ; témoin 200 cras.
+    @Test
+    void crasR2_inconnuOuInvisible_404() throws Exception {
+        MockHttpServletResponse temoin = imprimer(complet, ra, CRAS);
+        MockHttpServletResponse invisible = imprimer(complet, rb, CRAS);
+        MockHttpServletResponse inconnu = imprimer(complet, UUID.randomUUID(), CRAS);
+
+        assertAll(
+                () -> assertThat(temoin.getStatus()).as(TEMOIN, corps(temoin)).isEqualTo(200),
+                () -> assertThat(invisible.getStatus()).isEqualTo(404),
+                () -> assertThat(corps(invisible)).doesNotContain(ROUTE_ABSENTE),
+                () -> assertThat(estPdf(invisible.getContentAsByteArray())).isFalse(),
+                () -> assertThat(inconnu.getStatus()).isEqualTo(404));
+    }
+
+    // IMP-2 bis R2 : droit d'écran sans droit d'impression → 403 sans PDF sur cras ; témoin 200 cras.
+    @Test
+    void crasR2_sansDroitImpression_403() throws Exception {
+        MockHttpServletResponse temoin = imprimer(complet, ra, CRAS);
+        MockHttpServletResponse refus = imprimer(avec("IMR6", FixtureTresorerie.DROIT_DECAISSEMENTS), ra, CRAS);
+
+        assertAll(
+                () -> assertThat(temoin.getStatus()).as(TEMOIN, corps(temoin)).isEqualTo(200),
+                () -> assertThat(refus.getStatus()).isEqualTo(403),
+                () -> assertThat(estPdf(refus.getContentAsByteArray())).isFalse());
     }
 }
