@@ -22,11 +22,10 @@ class RegistreImpressionsAchat {
     private static final String DROIT_COMMANDE = "Yes.Buy.Front.Order.OrderList.toolPrint";
     private static final String GROUPEE = "fiche-lignes-groupees";
     private static final String LIBELLE_GROUPEE = "FICHE AVEC LIGNES GROUPEES";
-    private static final String DROIT_LIVRAISON = "Yes.Buy.Front.Delivery.DeliveryList.toolPrint";
-    // Décision 2 de FEATURE-imp4b : un BL sur lot s'imprime aussi avec le droit du suivi des lots.
-    private static final Function<DocumentAchatDetailDto, List<String>> DROITS_LIVRAISON = fiche ->
-            fiche.document().lotId() == null ? List.of(DROIT_LIVRAISON)
-                    : List.of(DROIT_LIVRAISON, "Yes.Prj.Front.Market.MarketMonitoringList.toolPrint");
+    private static final Function<DocumentAchatDetailDto, List<String>> DROITS_LIVRAISON =
+            droitsSelonLot("Yes.Buy.Front.Delivery.DeliveryList.toolPrint");
+    private static final Function<DocumentAchatDetailDto, List<String>> DROITS_DEVIS =
+            droitsSelonLot("Yes.Buy.Front.Quote.QuoteList.toolPrint");
 
     private final Map<String, List<EtatImpression<DocumentAchatDetailDto>>> etats;
 
@@ -58,7 +57,18 @@ class RegistreImpressionsAchat {
                         new EtatImpression<>(FICHE, LIBELLE_FICHE, DROITS_LIVRAISON,
                                 fiche -> renderer.rendre(fiche, cumul.cumul(fiche))),
                         new EtatImpression<>(GROUPEE, LIBELLE_GROUPEE, DROITS_LIVRAISON,
-                                rendu(renderer, Modele.FICHE_LIVRAISON_GROUPEE, sansReglement))));
+                                rendu(renderer, Modele.FICHE_LIVRAISON_GROUPEE, sansReglement))),
+                NatureDocumentAchat.QUOTE.name(), List.of(
+                        new EtatImpression<>(FICHE, LIBELLE_FICHE, DROITS_DEVIS,
+                                rendu(renderer, Modele.FICHE_DEVIS, sansReglement)),
+                        new EtatImpression<>(GROUPEE, LIBELLE_GROUPEE, DROITS_DEVIS,
+                                rendu(renderer, Modele.FICHE_DEVIS_GROUPEE, sansReglement))));
+    }
+
+    // Une pièce sur lot s'imprime aussi avec le droit du suivi des lots (FEATURE-imp4b déc. 2, imp5a déc. 3).
+    private static Function<DocumentAchatDetailDto, List<String>> droitsSelonLot(String droit) {
+        return fiche -> fiche.document().lotId() == null ? List.of(droit)
+                : List.of(droit, "Yes.Prj.Front.Market.MarketMonitoringList.toolPrint");
     }
 
     private static Function<DocumentAchatDetailDto, byte[]> rendu(PaiementApprouvePdfRenderer renderer, Modele modele,

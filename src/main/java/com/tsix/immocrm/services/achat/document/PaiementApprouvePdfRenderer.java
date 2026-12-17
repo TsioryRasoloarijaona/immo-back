@@ -49,7 +49,8 @@ public class PaiementApprouvePdfRenderer {
     public enum Modele {
         VIREMENT(true, false, false), FICHE_FACTURE(true, false, false), FICHE_AVOIR(false, false, false),
         FICHE_A_PAYER(false, false, false), FICHE_COMMANDE(false, true, true), FICHE_COMMANDE_GROUPEE(false, true, true),
-        FICHE_LIVRAISON(false, true, false), FICHE_LIVRAISON_GROUPEE(false, true, false);
+        FICHE_LIVRAISON(false, true, false), FICHE_LIVRAISON_GROUPEE(false, true, false),
+        FICHE_DEVIS(false, true, false), FICHE_DEVIS_GROUPEE(false, true, false);
 
         /** Titre « Paiement Approuvé » et zone « Signature ». */
         private final boolean paiementApprouve;
@@ -200,7 +201,7 @@ public class PaiementApprouvePdfRenderer {
             bloc(doc, "Lignes", lignes);
             bloc(doc, "Récapitulatif TVA", tva);
             bloc(doc, "Totaux", totaux);
-            if (modele == Modele.FICHE_COMMANDE_GROUPEE || modele == Modele.FICHE_LIVRAISON_GROUPEE) {
+            if (colonnes(modele).contains(FORFAIT_HT)) {
                 bloc(doc, "Notes 2", paragraphe(vide(fiche.note2()), NORMAL));
             }
         }
@@ -211,9 +212,10 @@ public class PaiementApprouvePdfRenderer {
         return switch (modele) {
             case VIREMENT -> List.of(CODE, DESCRIPTION, UNITE, QUANTITE, PU_HT, TVA, TOTAL_HT, REMISE, TOTAL_TTC);
             case FICHE_FACTURE -> List.of(CODE, DESCRIPTION, UNITE, QUANTITE, PU_HT, REMISE, TOTAL_HT, TOTAL_TTC);
-            case FICHE_AVOIR, FICHE_COMMANDE, FICHE_LIVRAISON ->
+            case FICHE_AVOIR, FICHE_COMMANDE, FICHE_LIVRAISON, FICHE_DEVIS ->
                     List.of(CODE, DESCRIPTION, UNITE, QUANTITE, PU_HT, REMISE, TVA, TOTAL_HT, TOTAL_TTC);
-            case FICHE_COMMANDE_GROUPEE, FICHE_LIVRAISON_GROUPEE -> List.of(CODE, DESCRIPTION, FORFAIT_HT, TOTAL_HT);
+            case FICHE_COMMANDE_GROUPEE, FICHE_LIVRAISON_GROUPEE, FICHE_DEVIS_GROUPEE ->
+                    List.of(CODE, DESCRIPTION, FORFAIT_HT, TOTAL_HT);
             case FICHE_A_PAYER ->
                     List.of(CODE, DESCRIPTION, UNITE, QUANTITE, PU_HT, REMISE, TVA, PU_TTC, TOTAL_HT, TOTAL_TTC);
         };
@@ -257,6 +259,9 @@ public class PaiementApprouvePdfRenderer {
             case FICHE_A_PAYER, FICHE_COMMANDE ->
                     List.<String[]>of(new String[]{"Etat", fiche.document().statutDescription()});
             case FICHE_COMMANDE_GROUPEE, FICHE_LIVRAISON, FICHE_LIVRAISON_GROUPEE -> List.of();
+            // Texte fixe du modèle OMRAN, masqué quand IsSelected = 0 (FEATURE-imp5a décision 5).
+            case FICHE_DEVIS, FICHE_DEVIS_GROUPEE -> fiche.devisSelectionne()
+                    ? List.<String[]>of(new String[]{"Sélection", "Ce devis a été sélectionné"}) : List.of();
         };
     }
 
