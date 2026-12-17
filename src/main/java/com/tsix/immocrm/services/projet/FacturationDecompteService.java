@@ -34,6 +34,7 @@ import java.math.RoundingMode;
 import java.time.Clock;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -56,7 +57,8 @@ public class FacturationDecompteService {
     private static final String DROIT_AVOIR = "Yes.Prj.Front.Market.RefundList.toolNew";
     private static final String GESTION_DECOMPTE = "PrjInvoiceDebitWorkingOut";
     private static final String SANS_DEPART = "La gestion %s n'a aucun statut de départ « Nouveau ».";
-    private static final String NUMERO = "%s N° %s";
+    private static final String NUMERO = "%s N° %s du %s";
+    private static final DateTimeFormatter JOUR = DateTimeFormatter.ofPattern("dd/MM/yyyy");
     private static final String LIGNES = "select l from PrjWorkingOutLine l where l.prjWorkingOutId = :d"
             + " order by l.sorting asc";
     private static final String EXTRAS = "select x from PrjWorkingOutLineExtra x where x.prjWorkingOutId = :d"
@@ -125,7 +127,7 @@ public class FacturationDecompteService {
         BuyDocument d = ecriture.creer(new PieceAchatACreer(null, GESTION_DECOMPTE, SANS_DEPART.formatted(GESTION_DECOMPTE),
                 INVOICE.name(), null, tiers, Champs.de(lot.getPrjProject().getCfgCompany(), CfgCompany::getId),
                 Champs.de(lot.getPrjMarketType(), PrjMarketType::getId), null,
-                code -> NUMERO.formatted(INVOICE.libelle(), code), notes(w, date), lignes, categories, List.of(), e, null,
+                code -> NUMERO.formatted(INVOICE.libelle(), code, date.format(JOUR)), notes(w, date), lignes, categories, List.of(), e, null,
                 retenues(w)));
         if (lot.getStlCurrencyId() != null) {
             d.setStlCurrencyId(lot.getStlCurrencyId());
@@ -149,15 +151,16 @@ public class FacturationDecompteService {
         BigDecimal ttc = z(f.getAmountTTC());
         List<Part> categories = ventilations(CATEGORIES_FACTURE, f, taux -> ttc.multiply(taux));
         List<Part> projets = ventilations(PROJETS_FACTURE, f, UnaryOperator.identity());
+        LocalDate date = LocalDate.now(clock);
         EnTete e = new EnTete(f.getAdmModuleId(), f.getPrjProjectId(), f.getPrjMarketId(), ecriture.employeDuCompte(),
-                LocalDate.now(clock), null, null, "", "", "", "", BigDecimal.ZERO, BigDecimal.ZERO,
+                date, null, null, "", "", "", "", BigDecimal.ZERO, BigDecimal.ZERO,
                 new Avoir(z(f.getAmountHT()), z(f.getAmountVat()), null));
         CfgTier tiers = f.getCfgTierId() == null ? null : em.find(CfgTier.class, f.getCfgTierId());
         Generation g = new Generation(REFUND.gestion(), f.getStlCurrencyId(), null, f.getBuyOrderId(), List.of(),
                 List.of(), f.getId(), generation.avoirFinancier(REFUND), f.getBuySelectionId());
         BuyDocument a = ecriture.creer(new PieceAchatACreer(null, REFUND.gestion(),
                 SANS_DEPART.formatted(REFUND.gestion()), REFUND.name(), null, tiers, f.getCfgCompanyId(),
-                f.getPrjMarketTypeId(), null, code -> NUMERO.formatted(REFUND.libelle(), code),
+                f.getPrjMarketTypeId(), null, code -> NUMERO.formatted(REFUND.libelle(), code, date.format(JOUR)),
                 Objects.toString(f.getNotes(), ""), lignes, categories, projets, e, g));
         if (f.getPrjMarketId() != null) {
             previsions.recalculer(f.getPrjMarketId());

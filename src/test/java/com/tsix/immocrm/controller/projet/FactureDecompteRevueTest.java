@@ -18,6 +18,7 @@ import org.springframework.transaction.annotation.Transactional;
 import java.math.BigDecimal;
 import java.util.Map;
 import java.util.UUID;
+import java.util.regex.Pattern;
 
 import static com.tsix.immocrm.controller.projet.FactureDecompteSupport.AVOIR;
 import static com.tsix.immocrm.controller.projet.FactureDecompteSupport.CODE;
@@ -150,6 +151,20 @@ class FactureDecompteRevueTest {
             s.assertThat(r.valeur(CODE)).isEqualTo(a.get("Code"))
                     .isEqualTo(FixtureFactureDecompte.SEQUENCE_AVOIR.codeSuivant());
             s.assertThat(r.nombre(NET)).isEqualByComparingTo(montant(a, A_PAYER));
+        });
+    }
+
+    // Libellés OMRAN « Facture N° <code> du jj/MM/aaaa » (date du décompte) et « Avoir N° <code> du jj/MM/aaaa ».
+    @Test
+    void libelles_factureEtAvoir_numeroEtDate() throws Exception {
+        UUID d = fd.decompteComplet(c, lot(), 3);
+        Map<String, Object> f = pf.pieceEnBase(factureId(genererOk(d, FACTURE)));
+        Map<String, Object> a = pf.pieceEnBase(factureId(genererOk(d, AVOIR)));
+
+        SoftAssertions.assertSoftly(s -> {
+            s.assertThat(f.get("Description")).isEqualTo("Facture N° " + f.get("Code") + " du 03/03/2026");
+            s.assertThat(String.valueOf(a.get("Description")))
+                    .matches("Avoir N° " + Pattern.quote(String.valueOf(a.get("Code"))) + " du \\d{2}/\\d{2}/\\d{4}");
         });
     }
 
