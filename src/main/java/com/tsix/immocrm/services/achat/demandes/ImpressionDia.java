@@ -13,6 +13,7 @@ import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 
 /**
@@ -28,6 +29,12 @@ public record ImpressionDia(DemandeAchatFiche fiche, List<FournisseurDemandeAcha
 
     public boolean propose(String codeEtat) {
         return !etatsMasques.contains(codeEtat);
+    }
+
+    /** Montants d'une ligne du bordereau : seule source du Total HT d'une ligne, de l'estimation et des totaux de groupe. */
+    public static MontantsPieceAchat.Ligne montants(BuySelectionLine l) {
+        return new MontantsPieceAchat.Ligne(l.getQuantity(), Objects.requireNonNullElse(l.getUnitPriceHT(), BigDecimal.ZERO),
+                null, l.getFodecRatio(), l.getVatRatio());
     }
 
     /** Ligne d'approvisionnement du bordereau (BuySelectionStockLine) ; TVA en fraction. */

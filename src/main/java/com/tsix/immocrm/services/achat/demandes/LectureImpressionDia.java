@@ -8,10 +8,8 @@ import com.tsix.immocrm.services.achat.demandes.ImpressionDia.Approvisionnement;
 import jakarta.persistence.EntityManager;
 import org.springframework.stereotype.Component;
 
-import java.math.BigDecimal;
 import java.util.HashSet;
 import java.util.List;
-import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
 
@@ -74,10 +72,7 @@ public class LectureImpressionDia {
     }
 
     private static MontantsPieceAchat.Totaux estimation(DemandeAchatFiche fiche, List<BuySelectionLine> lignes) {
-        MontantsPieceAchat.Totaux totaux = MontantsPieceAchat.totaux(lignes.stream()
-                .map(l -> new MontantsPieceAchat.Ligne(l.getQuantity(),
-                        Objects.requireNonNullElse(l.getUnitPriceHT(), BigDecimal.ZERO), null, l.getFodecRatio(), l.getVatRatio()))
-                .toList());
+        MontantsPieceAchat.Totaux totaux = MontantsPieceAchat.totaux(lignes.stream().map(ImpressionDia::montants).toList());
         if (totaux.ht() != null && totaux.ht().signum() != 0) {
             return totaux;
         }
