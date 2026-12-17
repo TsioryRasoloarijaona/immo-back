@@ -5,6 +5,7 @@ import com.tsix.immocrm.dto.achat.DocumentAchatDetailDto;
 import com.tsix.immocrm.services.achat.RequetesDocumentsAchat.LigneReglementImprime;
 import com.tsix.immocrm.services.achat.document.PaiementApprouvePdfRenderer;
 import com.tsix.immocrm.services.achat.document.PaiementApprouvePdfRenderer.Modele;
+import com.tsix.immocrm.services.achat.document.SuiviCommandePdfRenderer;
 import org.springframework.stereotype.Component;
 
 import java.util.List;
@@ -18,13 +19,24 @@ class RegistreImpressionsAchat {
 
     static final String FICHE = "fiche";
     static final String LIBELLE_FICHE = "FICHE";
+    private static final String DROIT_COMMANDE = "Yes.Buy.Front.Order.OrderList.toolPrint";
 
     private final Map<String, List<EtatImpression<DocumentAchatDetailDto>>> etats;
 
-    RegistreImpressionsAchat(RequetesDocumentsAchat requetes, PaiementApprouvePdfRenderer renderer) {
+    RegistreImpressionsAchat(RequetesDocumentsAchat requetes, PaiementApprouvePdfRenderer renderer,
+                             RequetesSuiviCommande suivi, SuiviCommandePdfRenderer renduSuivi) {
         Function<UUID, List<LigneReglementImprime>> facture = requetes::reglementsPaiementApprouve;
         Function<UUID, List<LigneReglementImprime>> piece = requetes::reglementsPiece;
+        Function<UUID, List<LigneReglementImprime>> sansReglement = id -> List.of();
         etats = Map.of(
+                NatureDocumentAchat.ORDER.name(), List.of(
+                        new EtatImpression<>(FICHE, LIBELLE_FICHE, DROIT_COMMANDE,
+                                rendu(renderer, Modele.FICHE_COMMANDE, sansReglement)),
+                        new EtatImpression<>("fiche-lignes-groupees", "FICHE AVEC LIGNES GROUPEES", DROIT_COMMANDE,
+                                rendu(renderer, Modele.FICHE_COMMANDE_GROUPEE, sansReglement)),
+                        new EtatImpression<>("suivi", "SUIVI DU BON DE COMMANDE", DROIT_COMMANDE,
+                                fiche -> renduSuivi.rendre(fiche.document(), suivi.cumul(fiche.document().id()),
+                                        suivi.livraisons(fiche.document().id())))),
                 NatureDocumentAchat.INVOICE.name(), List.of(
                         new EtatImpression<>(FICHE, LIBELLE_FICHE, PaiementApprouveService.DROIT_IMPRESSION,
                                 rendu(renderer, Modele.FICHE_FACTURE, facture)),
