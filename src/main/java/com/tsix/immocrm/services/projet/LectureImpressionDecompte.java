@@ -18,6 +18,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
+import java.time.Clock;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -57,14 +58,18 @@ public class LectureImpressionDecompte {
     private final DecomptesProjetService decomptes;
     private final AvancementDecomptes avancement;
     private final MontantsListeLots montants;
+    private final DonneesDecompte donnees;
     private final EntityManager em;
+    private final Clock clock;
 
     LectureImpressionDecompte(DecomptesProjetService decomptes, AvancementDecomptes avancement, MontantsListeLots montants,
-                              EntityManager em) {
+                              DonneesDecompte donnees, EntityManager em, Clock clock) {
         this.decomptes = decomptes;
         this.avancement = avancement;
         this.montants = montants;
+        this.donnees = donnees;
         this.em = em;
+        this.clock = clock;
     }
 
     public void verifierVisible(UUID id) {
@@ -90,13 +95,13 @@ public class LectureImpressionDecompte {
         EnTete entete = new EnTete(p.getCfgCompany() == null ? null : p.getCfgCompany().getDescription(),
                 p.getDescription(), w.getDescription());
         List<ArbreDecompte.Groupe> groupes = groupes(lot.getId());
-        Lignes lignes = lignes(id, lot.getId());
+        Lignes lignes = lignes(id, lot.getId(), numero);
         return new ImpressionDecompte(fiche, entete,
                 Objects.requireNonNull(montants.calculer(List.of(lot)).get(lot.getId())).general().marche(), cumuls,
                 new Retenues(somme(duLot, CumulsDecompte.Decompte::dec), somme(duLot, CumulsDecompte.Decompte::trc),
                         somme(duLot, CumulsDecompte.Decompte::prorata)),
                 ArbreDecompte.construire(groupes, lignes.decompte()), paiements(lot.getId(), numero,
-                        w.getDocDate() == null ? LocalDate.now() : w.getDocDate().toLocalDate()),
+                        w.getDocDate() == null ? LocalDate.now(clock) : w.getDocDate().toLocalDate()),
                 lot.getDefaultVat(), ArbreDecompte.construire(groupes, lignes.comparatif()));
     }
 
@@ -119,7 +124,7 @@ public class LectureImpressionDecompte {
     }
 
     /** Prévu = ligne de même code du devis retenu du lot, sinon ligne du bordereau (décision 7). */
-    private Lignes lignes(UUID decompte, UUID lot) {
+    private Lignes lignes(UUID decompte, UUID lot, int numero) {
         Map<String, BuyDocumentLine> devis = new HashMap<>();
         em.createQuery("""
                         select bl from BuyDocumentLine bl, BuyDocument b where bl.buyDocumentId = b.id
@@ -132,6 +137,7 @@ public class LectureImpressionDecompte {
         marche.forEach(ml -> parId.put(ml.getId(), ml));
         Map<UUID, Ligne> executees = new HashMap<>();
         List<Ligne> duDecompte = new ArrayList<>();
+        Map<UUID, BigDecimal> anterieures = donnees.quantitesAnterieures(lot, numero);
         for (PrjWorkingOutLine l : em.createQuery("select l from PrjWorkingOutLine l where l.prjWorkingOutId = :d"
                 + " order by l.sorting, l.code", PrjWorkingOutLine.class).setParameter("d", decompte).getResultList()) {
             PrjMarketLine ml = l.getPrjMarketLineId() == null ? null : parId.get(l.getPrjMarketLineId());
@@ -146,17 +152,28 @@ public class LectureImpressionDecompte {
                 executees.putIfAbsent(ml.getId(), ligne);
             }
         }
+        // PROC_PrjWorkingOutLineCumulated (branche LINE) : ligne exécutée avant n mais absente du décompte n, période 0.
+        for (PrjMarketLine ml : marche) {
+            BigDecimal avant = z(anterieures.get(ml.getId()));
+            if (!executees.containsKey(ml.getId()) && avant.signum() != 0) {
+                Ligne ligne = duBordereau(ml, prevu(devis.get(ml.getCode()), ml), avant);
+                duDecompte.add(ligne);
+                executees.put(ml.getId(), ligne);
+            }
+        }
         List<Ligne> comparatif = marche.stream().map(ml -> {
             Ligne faite = executees.get(ml.getId());
-            if (faite != null) {
-                return faite;
-            }
-            Prevu p = prevu(devis.get(ml.getCode()), ml);
-            return new Ligne(ml.getCode(), ml.getDescription(), ml.getUnity(), null, ml.getQuantity(), BigDecimal.ZERO,
-                    BigDecimal.ZERO, ml.getUnitPriceHT(), ml.getVatRatio(), BigDecimal.ZERO,
-                    ml.getPrjMarketLineGroupingId(), p.quantite(), p.prix());
+            return faite != null ? faite : duBordereau(ml, prevu(devis.get(ml.getCode()), ml), BigDecimal.ZERO);
         }).toList();
         return new Lignes(duDecompte, comparatif);
+    }
+
+    private static Ligne duBordereau(PrjMarketLine ml, Prevu p, BigDecimal anterieure) {
+        BigDecimal ht = anterieure.signum() == 0 ? BigDecimal.ZERO
+                : new CalculDecompte.Ligne(anterieure, ml.getUnitPriceHT(), ml.getFodecRatio(), null).ht();
+        return new Ligne(ml.getCode(), ml.getDescription(), ml.getUnity(), null, ml.getQuantity(), anterieure,
+                BigDecimal.ZERO, ml.getUnitPriceHT(), ml.getVatRatio(), ht, ml.getPrjMarketLineGroupingId(),
+                p.quantite(), p.prix());
     }
 
     private static Prevu prevu(BuyDocumentLine d, PrjMarketLine ml) {
