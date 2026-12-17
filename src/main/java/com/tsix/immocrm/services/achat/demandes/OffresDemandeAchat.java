@@ -264,7 +264,7 @@ class OffresDemandeAchat {
     private OffreDemandeAchat offre(BuyDocument o, List<BuyDocumentLine> lignes) {
         MontantsPieceAchat.Totaux t = MontantsPieceAchat.totaux(lignes.stream().map(OffresDemandeAchat::montants).toList());
         return new OffreDemandeAchat(o.getId(), o.getCode(), tiers(o.getCfgTierId()), PreselectionDemandeAchat.jour(o.getDocDate()),
-                t.ht(), t.ttc(), Boolean.TRUE.equals(o.getIsSelected()), Boolean.TRUE.equals(o.getIsRejected()),
+                t.ht(), t.ttc(), t.tva(), Boolean.TRUE.equals(o.getIsSelected()), Boolean.TRUE.equals(o.getIsRejected()),
                 lignes.stream().map(OffresDemandeAchat::ligne).toList());
     }
 

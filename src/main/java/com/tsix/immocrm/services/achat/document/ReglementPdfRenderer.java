@@ -200,7 +200,7 @@ public class ReglementPdfRenderer {
     }
 
     /** Couples libellé / valeur sur deux colonnes. */
-    private static PdfPTable champs(String... libellesValeurs) {
+    static PdfPTable champs(String... libellesValeurs) {
         PdfPTable table = cadre(2);
         for (int i = 0; i < libellesValeurs.length; i += 2) {
             table.addCell(sansBord(nouvelleCellule(libellesValeurs[i], false, true)));
