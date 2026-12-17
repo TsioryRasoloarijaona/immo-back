@@ -52,7 +52,7 @@ public class DiaPdfRenderer {
     private static final String CODE = "Code";
     private static final String PROJET = "Projet";
     private static final String TOTAL_HT = "Total HT";
-    private static final String ESTIMATION = "ESTIMATION";
+    static final String ESTIMATION = "ESTIMATION";
     private static final DateTimeFormatter JOUR_DATE = DateTimeFormatter.ofPattern("EEEE dd/MM/yyyy", Locale.FRENCH);
 
     private final Clock horloge;

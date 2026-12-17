@@ -71,7 +71,7 @@ final class LettresConsultationPdf {
         ajouter(doc, paragraphe("OPEARATION : " + champ(l.champsProjet(), "OPERATION"), SECTION));
         ajouter(doc, paragraphe("DEMANDE INTERNE D'ACHAT " + lot, SECTION));
         texteSimple(doc, "Messieurs,");
-        texteSimple(doc, "Nous avons l'Honneur de vous informez que vous avez été présélectionnés pour participer à l'appel d'offre lot "
+        texteSimple(doc, "    Honneur de vous informez que vous avez été présélectionnés pour participer à l'appel d'offre lot "
                 + lot + " de l'opération citée en objet.");
         facultatif(doc, champ(l.champsProjet(), "DESCRIPTION"));
         texteSimple(doc, "Prière de bien vouloir retirer le dossier appel d'offre auprés du service technique "

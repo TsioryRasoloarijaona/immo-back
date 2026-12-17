@@ -8,6 +8,7 @@ import com.tsix.immocrm.dto.achat.demandes.LigneOffreDemandeAchat;
 import com.tsix.immocrm.dto.achat.demandes.OffreDemandeAchat;
 import com.tsix.immocrm.entities.buy.BuySelectionLine;
 import com.tsix.immocrm.services.achat.demandes.ImpressionDia;
+import com.tsix.immocrm.web.export.MiseEnPagePdf;
 import org.openpdf.text.Document;
 import org.openpdf.text.pdf.PdfPTable;
 
@@ -24,6 +25,7 @@ import java.util.function.Function;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
+import static com.tsix.immocrm.services.achat.document.DiaPdfRenderer.ESTIMATION;
 import static com.tsix.immocrm.services.achat.document.DiaPdfRenderer.el;
 import static com.tsix.immocrm.services.achat.document.DiaPdfRenderer.v;
 import static com.tsix.immocrm.services.achat.document.ReglementPdfRenderer.champs;
@@ -60,13 +62,13 @@ final class ComparaisonsDia {
     /** COMPARAISON (5b) : offres triées par HT puis ESTIMATION en dernier. */
     static Consumer<Document> comparaison(ImpressionDia d) {
         List<Colonne> colonnes = new ArrayList<>(d.offres().stream().map(o -> offre(o, totaux(o))).sorted(PAR_HT).toList());
-        colonnes.add(estimation(d));
+        colonnes.add(estimation(d, null));
         return corps(COMPARAISON, d, colonnes, d.lignes(), Mode.SIMPLE);
     }
 
     /** COMPARAISON PONDERE : ESTIMATION triée parmi les offres sur ConfidentialPriceHT, moyenne pondérée ESTIMATION comprise. */
     static Consumer<Document> ponderee(ImpressionDia d) {
-        List<Colonne> colonnes = Stream.concat(d.offres().stream().map(o -> offre(o, totaux(o))), Stream.of(estimation(d)))
+        List<Colonne> colonnes = Stream.concat(d.offres().stream().map(o -> offre(o, totaux(o))), Stream.of(estimation(d, ESTIMATION)))
                 .sorted(PAR_HT).toList();
         return corps(COMPARAISON, d, colonnes, d.lignes(), Mode.PONDEREE);
     }
@@ -87,9 +89,11 @@ final class ComparaisonsDia {
             titre(doc, titre);
             ajouter(doc, champs("Entité", el(f.societe()), "Projet", el(f.projet()),
                     "Demande interne d'achat", texte(f.code()) + " " + texte(f.description())));
+            // COMPARAISON simple : « — » pour une valeur absente ; DIFFERENCES : blanc (offre sans ligne divergente).
+            Function<Object, String> cellule = mode == Mode.SIMPLE ? DiaPdfRenderer::v : MiseEnPagePdf::texte;
             ajouter(doc, tableau(List.of("Fournisseur", "Offre", "Montant HT", "TVA", "Montant TTC"), colonnes.stream()
-                    .map(c -> List.of(c.libelle(), texte(c.code()), texte(c.montants().ht()), texte(c.montants().tva()),
-                            texte(c.montants().ttc()))).toList()));
+                    .map(c -> List.of(c.libelle(), cellule.apply(c.code()), cellule.apply(c.montants().ht()),
+                            texte(c.montants().tva()), cellule.apply(c.montants().ttc()))).toList()));
             if (!lignes.isEmpty()) {
                 section(doc, "Bordereau");
                 ajouter(doc, croise(colonnes, lignes, mode));
@@ -108,8 +112,8 @@ final class ComparaisonsDia {
         return new Colonne(el(o.fournisseur()), o.code(), montants, l -> prix.get(l.getCode()));
     }
 
-    private static Colonne estimation(ImpressionDia d) {
-        return new Colonne("ESTIMATION", null, d.estimation(), BuySelectionLine::getUnitPriceHT);
+    private static Colonne estimation(ImpressionDia d, String code) {
+        return new Colonne(ESTIMATION, code, d.estimation(), BuySelectionLine::getUnitPriceHT);
     }
 
     private static Totaux totaux(OffreDemandeAchat o) {
