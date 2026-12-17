@@ -20,6 +20,7 @@ import org.springframework.stereotype.Component;
 import java.math.BigDecimal;
 import java.time.Clock;
 import java.time.LocalDate;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.function.Consumer;
 import java.util.function.Function;
@@ -42,15 +43,19 @@ import static com.tsix.immocrm.web.export.MiseEnPagePdf.texte;
 @Component
 public class PaiementApprouvePdfRenderer {
 
-    /** Modèle OMRAN rendu ; seul VIREMENT n'a pas « Edité le … » en pied de page. */
+    /** Modèle OMRAN rendu ; VIREMENT et FICHE_COMMANDE n'ont pas « Edité le … » en pied de page. */
     public enum Modele {
-        VIREMENT(true), FICHE_FACTURE(true), FICHE_AVOIR(false), FICHE_A_PAYER(false);
+        VIREMENT(true, false), FICHE_FACTURE(true, false), FICHE_AVOIR(false, false), FICHE_A_PAYER(false, false),
+        FICHE_COMMANDE(false, true), FICHE_COMMANDE_GROUPEE(false, true);
 
         /** Titre « Paiement Approuvé » et zone « Signature ». */
         private final boolean paiementApprouve;
+        /** Bon de commande (FEATURE-imp4a) : « Livraison » en en-tête, ni retenue, ni règlements. */
+        private final boolean commande;
 
-        Modele(boolean paiementApprouve) {
+        Modele(boolean paiementApprouve, boolean commande) {
             this.paiementApprouve = paiementApprouve;
+            this.commande = commande;
         }
     }
 
@@ -70,6 +75,8 @@ public class PaiementApprouvePdfRenderer {
     private static final ColonneLigne REMISE = new ColonneLigne("Rem. (%)", l -> taux(l.remisePourcent()), true);
     private static final ColonneLigne PU_TTC = new ColonneLigne("PU TTC", l -> montant(l.prixUnitaireTTC()), true);
     private static final ColonneLigne TOTAL_HT = new ColonneLigne("Total HT", l -> montant(l.totalHT()), true);
+    // Décision 1 de FEATURE-imp4a : une ligne = un forfait, les deux colonnes portent le Total HT de la ligne.
+    private static final ColonneLigne FORFAIT_HT = new ColonneLigne("Forfait HT", TOTAL_HT.valeur(), true);
     private static final ColonneLigne TOTAL_TTC = new ColonneLigne("Total TTC", l -> montant(l.totalTTC()), true);
 
     /** Ligne du pied : libellé, taux en % (null sans taux), montant. */
@@ -109,8 +116,10 @@ public class PaiementApprouvePdfRenderer {
             ajouter(doc, paragraphe(vide(d.description()), SECTION));
             ajouter(doc, enTete(modele, fiche));
             corps(doc, modele, fiche);
-            bloc(doc, "Règlements", reglements(reglements));
-            ajouter(doc, paragraphe("Reste à régler : " + montant(d.resteARegler()), GRAS));
+            if (!modele.commande) {
+                bloc(doc, "Règlements", reglements(reglements));
+                ajouter(doc, paragraphe("Reste à régler : " + montant(d.resteARegler()), GRAS));
+            }
             if (modele.paiementApprouve) {
                 Paragraph signature = paragraphe("Signature", SECTION);
                 signature.setAlignment(Element.ALIGN_RIGHT);
@@ -118,7 +127,7 @@ public class PaiementApprouvePdfRenderer {
                 ajouter(doc, signature);
             }
         };
-        if (modele == Modele.VIREMENT) {
+        if (modele == Modele.VIREMENT || modele == Modele.FICHE_COMMANDE) {
             return MiseEnPagePdf.rendre(PageSize.A4, contenu);
         }
         return MiseEnPagePdf.rendre(PageSize.A4, MiseEnPagePdf.editeLe(horloge), contenu);
@@ -143,6 +152,9 @@ public class PaiementApprouvePdfRenderer {
             bloc(doc, "Lignes", lignes);
             bloc(doc, "Récapitulatif TVA", tva);
             bloc(doc, "Totaux", totaux);
+            if (modele == Modele.FICHE_COMMANDE_GROUPEE) {
+                bloc(doc, "Notes 2", paragraphe(vide(fiche.note2()), NORMAL));
+            }
         }
     }
 
@@ -150,13 +162,15 @@ public class PaiementApprouvePdfRenderer {
         return switch (modele) {
             case VIREMENT -> List.of(CODE, DESCRIPTION, UNITE, QUANTITE, PU_HT, TVA, TOTAL_HT, REMISE, TOTAL_TTC);
             case FICHE_FACTURE -> List.of(CODE, DESCRIPTION, UNITE, QUANTITE, PU_HT, REMISE, TOTAL_HT, TOTAL_TTC);
-            case FICHE_AVOIR -> List.of(CODE, DESCRIPTION, UNITE, QUANTITE, PU_HT, REMISE, TVA, TOTAL_HT, TOTAL_TTC);
+            case FICHE_AVOIR, FICHE_COMMANDE ->
+                    List.of(CODE, DESCRIPTION, UNITE, QUANTITE, PU_HT, REMISE, TVA, TOTAL_HT, TOTAL_TTC);
+            case FICHE_COMMANDE_GROUPEE -> List.of(CODE, DESCRIPTION, FORFAIT_HT, TOTAL_HT);
             case FICHE_A_PAYER ->
                     List.of(CODE, DESCRIPTION, UNITE, QUANTITE, PU_HT, REMISE, TVA, PU_TTC, TOTAL_HT, TOTAL_TTC);
         };
     }
 
-    private static void bloc(Document doc, String titre, Element element) {
+    static void bloc(Document doc, String titre, Element element) {
         Paragraph p = paragraphe(titre, SECTION);
         p.setSpacingBefore(8);
         p.setSpacingAfter(4);
@@ -167,25 +181,33 @@ public class PaiementApprouvePdfRenderer {
     private static PdfPTable enTete(Modele modele, DocumentAchatDetailDto fiche) {
         DocumentAchatListItemDto d = fiche.document();
         PdfPTable table = tableau(4);
-        String[][] champs = {{"Code", d.code()}, {"Date", date(d.dateDocument())}, {"Échéance", date(d.dateEcheance())},
+        List<String[]> champs = new ArrayList<>(List.of(new String[][]{{"Code", d.code()},
+                {"Date", date(d.dateDocument())}, {"Échéance", date(d.dateEcheance())},
                 {"Module", d.moduleLibelle()}, {"Entité juridique", d.societeNom()}, {"Fournisseur", d.fournisseurNom()},
                 {"Réf. interne", d.reference()}, {"Personne à contacter", d.personneAContacter()},
-                {"Projet", d.projetCode()}, {"Dossier de groupement", d.dossierGroupement()}, {"Lot", d.lotCode()},
-                champNature(modele, fiche)};
+                {"Projet", d.projetCode()}, {"Dossier de groupement", d.dossierGroupement()}, {"Lot", d.lotCode()}}));
+        if (modele.commande) {
+            champs.add(3, new String[]{"Livraison", date(fiche.dateLivraisonSouhaitee())});
+        }
+        champs.addAll(champsNature(modele, fiche));
         for (String[] champ : champs) {
             table.addCell(nouvelleCellule(champ[0], false, true));
             table.addCell(nouvelleCellule(champ[0].isEmpty() ? "" : vide(champ[1]), false, false));
         }
+        // Une rangée incomplète n'est pas imprimée par OpenPDF.
+        table.completeRow();
         return table;
     }
 
-    /** Champ propre au modèle (libellé seul dans le modèle OMRAN pour « DATE A.R FISCALE »). */
-    private static String[] champNature(Modele modele, DocumentAchatDetailDto fiche) {
+    /** Champs propres au modèle (libellé seul dans le modèle OMRAN pour « DATE A.R FISCALE »). */
+    private static List<String[]> champsNature(Modele modele, DocumentAchatDetailDto fiche) {
         return switch (modele) {
-            case VIREMENT -> new String[]{"", ""};
-            case FICHE_FACTURE -> new String[]{"DATE A.R FISCALE", null};
-            case FICHE_AVOIR -> new String[]{"Facture source", fiche.factureSourceCode()};
-            case FICHE_A_PAYER -> new String[]{"Etat", fiche.document().statutDescription()};
+            case VIREMENT -> List.<String[]>of(new String[]{"", ""});
+            case FICHE_FACTURE -> List.<String[]>of(new String[]{"DATE A.R FISCALE", null});
+            case FICHE_AVOIR -> List.<String[]>of(new String[]{"Facture source", fiche.factureSourceCode()});
+            case FICHE_A_PAYER, FICHE_COMMANDE ->
+                    List.<String[]>of(new String[]{"Etat", fiche.document().statutDescription()});
+            case FICHE_COMMANDE_GROUPEE -> List.of();
         };
     }
 
@@ -220,8 +242,10 @@ public class PaiementApprouvePdfRenderer {
 
     private static List<LignePied> retenues(Modele modele, DocumentAchatDetailDto fiche) {
         RetenuesAvancesAchatDto r = fiche.retenuesAvances() == null ? SANS_RETENUE : fiche.retenuesAvances();
-        boolean complet = modele == Modele.FICHE_AVOIR
-                || (modele != Modele.FICHE_A_PAYER && fiche.document().lotId() != null);
+        if (modele == Modele.FICHE_A_PAYER || modele.commande) {
+            return List.of();
+        }
+        boolean complet = modele == Modele.FICHE_AVOIR || fiche.document().lotId() != null;
         if (complet) {
             return List.of(LignePied.de("Amortissement d'avance sur marché", r.amortissementAvance()),
                     LignePied.de("Retenue d'assurance décennale", r.assuranceDecennale()),
@@ -234,8 +258,7 @@ public class PaiementApprouvePdfRenderer {
                     LignePied.de("Remboursement compte prorata", r.remboursementProrata()),
                     LignePied.de("Fluctuation", r.remboursementFluctuations()));
         }
-        return modele == Modele.FICHE_A_PAYER ? List.of()
-                : List.of(LignePied.de("Amortissement d'avance", r.amortissementAvance()));
+        return List.of(LignePied.de("Amortissement d'avance", r.amortissementAvance()));
     }
 
     private static PdfPTable pied(List<LignePied> lignes) {

@@ -126,9 +126,10 @@ class ImpressionsDocumentsAchatTest {
                 .andExpect(jsonPath(LIBELLES, contains("FICHE")));
     }
 
-    // R1 : bon de commande (autre nature) → 200 [].
+    // R1 amendé par IMP-4a : BC visible, compte sans OrderList.toolPrint → 200 [] (les 3 états BC sont dans
+    // ImpressionsCommandeListeTest).
     @Test
-    void r1_bonCommande_listeVide() throws Exception {
+    void r1_bonCommande_sansDroitCommande_listeVide() throws Exception {
         UUID bc = piece("-BC", FixtureAchat.BON_COMMANDE);
         fixture.poser(bc, "CfgTierTriggerId", compte.getCfgEmployee().getId());
 
@@ -283,10 +284,10 @@ class ImpressionsDocumentsAchatTest {
                 () -> assertThat(corps(refuse)).doesNotContain(ROUTE_ABSENTE));
     }
 
-    // R2.2 : « fiche » sur un bon de commande (aucun état dans ce lot) → 404 ; témoin 200 sur la facture.
+    // R2.2 (amendé IMP-4a : le BC a désormais une fiche) : « fiche » sur un bon de livraison → 404 ; témoin 200.
     @Test
-    void r2_2_ficheSurBonCommande_404() throws Exception {
-        UUID bc = piece("-BC", FixtureAchat.BON_COMMANDE);
+    void r2_2_ficheSurBonLivraison_404() throws Exception {
+        UUID bc = piece("-BL", FixtureAchat.BON_LIVRAISON);
 
         MockHttpServletResponse temoin = imprimer(facture, FICHE, compte);
         MockHttpServletResponse refuse = imprimer(bc, FICHE, compte);
