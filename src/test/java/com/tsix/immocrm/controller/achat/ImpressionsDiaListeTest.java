@@ -67,7 +67,12 @@ class ImpressionsDiaListeTest {
             FICHE, new String[] {"BuySelectionFiche", "467ACB02-E25D-478A-B206-5B22ECFFA2C2"},
             COMPARAISON, new String[] {"BuySelectionComparaison", "9797020E-AF66-4C46-9314-BF794CFE8AC7"},
             OUVERTURE, new String[] {"BuySelectionOuvertureDesPlis", "AB37FD1C-7168-46B8-8FB1-24137BDA4337"},
-            CHOIX, new String[] {"BuySelectionSupplierChoice", "40F2962F-ABC7-4399-A29D-E541D5A80990"});
+            CHOIX, new String[] {"BuySelectionSupplierChoice", "40F2962F-ABC7-4399-A29D-E541D5A80990"},
+            "bordereau-prix", new String[] {"BuySelectionPriceSchedule", "52DBBE87-449B-4192-8163-0623E43E74E4"},
+            "bordereau-prix-vierge", new String[] {"BuySelectionPriceScheduleEmpty", "B9B526F4-30B2-45BE-A9E8-1D2C665AEB34"},
+            "lettres-consultation", new String[] {"BuySelectionConsultLetterList", "F972ED0C-F8B7-4C2C-81F0-BA7B27D387A1"},
+            "comparaison-differences", new String[] {"BuySelectionComparaisonDifferences", "01517959-1455-49CA-B216-DC8DFA7E5F6F"},
+            "comparaison-ponderee", new String[] {"BuySelectionComparaisonPondere", "E3AB22F6-F8DE-41F3-97F1-053769091504"});
 
     // Absentes de yesRemsTest et de la CI (StrReport, StrStatusReport) : créées dans la transaction du test.
     private static final String TABLE_RAPPORTS = """
@@ -192,7 +197,7 @@ class ImpressionsDiaListeTest {
         liens.values().forEach(lien -> lierStatut(lien, c.prep()));
 
         lister(direct, compte).andExpect(status().isOk())
-                .andExpect(jsonPath(CODES, contains(FICHE, COMPARAISON, OUVERTURE, CHOIX)));
+                .andExpect(jsonPath(CODES, contains(TOUS)));
     }
 
     // Décision 1 : seuls les états liés au statut courant sont proposés (FICHE et CHOIX ici), l'ordre est conservé.
@@ -213,7 +218,7 @@ class ImpressionsDiaListeTest {
         UUID auStatutLie = demandes.demande(c, c.code("DIA-DEP"), c.depouil());
 
         lister(auStatutLie, compte).andExpect(status().isOk())
-                .andExpect(jsonPath(CODES, contains(FICHE, COMPARAISON, OUVERTURE, CHOIX)));
+                .andExpect(jsonPath(CODES, contains(TOUS)));
         lister(direct, compte).andExpect(status().isOk()).andExpect(jsonPath(VIDE, hasSize(0)));
     }
 
