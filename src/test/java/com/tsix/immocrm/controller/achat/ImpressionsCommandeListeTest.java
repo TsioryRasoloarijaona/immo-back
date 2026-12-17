@@ -239,13 +239,13 @@ class ImpressionsCommandeListeTest {
                 () -> assertThat(corps(refuse)).doesNotContain(ROUTE_ABSENTE));
     }
 
-    // R2 : « fiche » sur un BL reste 404 (IMP-4b) ; témoin 200 « fiche » sur le BC.
+    // R2 (amendé IMP-4b : le BL a désormais une fiche) : « suivi » (propre au BC) sur un BL → 404 ; témoin 200 « fiche » sur le BC.
     @Test
-    void r2_ficheSurBonLivraison_toujours404() throws Exception {
+    void r2_suiviSurBonLivraison_404() throws Exception {
         UUID bl = piece("-BL", FixtureAchat.BON_LIVRAISON);
 
         MockHttpServletResponse temoin = imprimer(bc, FICHE, compte);
-        MockHttpServletResponse refuse = imprimer(bl, FICHE, compte);
+        MockHttpServletResponse refuse = imprimer(bl, SUIVI, compte);
 
         assertAll(
                 () -> assertThat(temoin.getStatus()).as(TEMOIN).isEqualTo(200),

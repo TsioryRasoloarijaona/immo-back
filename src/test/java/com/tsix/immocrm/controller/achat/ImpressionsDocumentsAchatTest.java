@@ -284,13 +284,13 @@ class ImpressionsDocumentsAchatTest {
                 () -> assertThat(corps(refuse)).doesNotContain(ROUTE_ABSENTE));
     }
 
-    // R2.2 (amendé IMP-4a : le BC a désormais une fiche) : « fiche » sur un bon de livraison → 404 ; témoin 200.
+    // R2.2 (amendé IMP-4a puis IMP-4b : le BL a désormais une fiche) : « virement » sur un bon de livraison → 404 ; témoin 200.
     @Test
     void r2_2_ficheSurBonLivraison_404() throws Exception {
-        UUID bc = piece("-BL", FixtureAchat.BON_LIVRAISON);
+        UUID bl = piece("-BL", FixtureAchat.BON_LIVRAISON);
 
         MockHttpServletResponse temoin = imprimer(facture, FICHE, compte);
-        MockHttpServletResponse refuse = imprimer(bc, FICHE, compte);
+        MockHttpServletResponse refuse = imprimer(bl, VIREMENT, compte);
 
         assertAll(
                 () -> assertThat(temoin.getStatus()).as(TEMOIN).isEqualTo(200),

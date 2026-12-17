@@ -20,11 +20,19 @@ class RegistreImpressionsAchat {
     static final String FICHE = "fiche";
     static final String LIBELLE_FICHE = "FICHE";
     private static final String DROIT_COMMANDE = "Yes.Buy.Front.Order.OrderList.toolPrint";
+    private static final String GROUPEE = "fiche-lignes-groupees";
+    private static final String LIBELLE_GROUPEE = "FICHE AVEC LIGNES GROUPEES";
+    private static final String DROIT_LIVRAISON = "Yes.Buy.Front.Delivery.DeliveryList.toolPrint";
+    // Décision 2 de FEATURE-imp4b : un BL sur lot s'imprime aussi avec le droit du suivi des lots.
+    private static final Function<DocumentAchatDetailDto, List<String>> DROITS_LIVRAISON = fiche ->
+            fiche.document().lotId() == null ? List.of(DROIT_LIVRAISON)
+                    : List.of(DROIT_LIVRAISON, "Yes.Prj.Front.Market.MarketMonitoringList.toolPrint");
 
     private final Map<String, List<EtatImpression<DocumentAchatDetailDto>>> etats;
 
     RegistreImpressionsAchat(RequetesDocumentsAchat requetes, PaiementApprouvePdfRenderer renderer,
-                             RequetesSuiviCommande suivi, SuiviCommandePdfRenderer renduSuivi) {
+                             RequetesSuiviCommande suivi, SuiviCommandePdfRenderer renduSuivi,
+                             CumulLivraisonService cumul) {
         Function<UUID, List<LigneReglementImprime>> facture = requetes::reglementsPaiementApprouve;
         Function<UUID, List<LigneReglementImprime>> piece = requetes::reglementsPiece;
         Function<UUID, List<LigneReglementImprime>> sansReglement = id -> List.of();
@@ -32,7 +40,7 @@ class RegistreImpressionsAchat {
                 NatureDocumentAchat.ORDER.name(), List.of(
                         new EtatImpression<>(FICHE, LIBELLE_FICHE, DROIT_COMMANDE,
                                 rendu(renderer, Modele.FICHE_COMMANDE, sansReglement)),
-                        new EtatImpression<>("fiche-lignes-groupees", "FICHE AVEC LIGNES GROUPEES", DROIT_COMMANDE,
+                        new EtatImpression<>(GROUPEE, LIBELLE_GROUPEE, DROIT_COMMANDE,
                                 rendu(renderer, Modele.FICHE_COMMANDE_GROUPEE, sansReglement)),
                         new EtatImpression<>("suivi", "SUIVI DU BON DE COMMANDE", DROIT_COMMANDE,
                                 fiche -> renduSuivi.rendre(fiche.document(), suivi.cumul(fiche.document().id()),
@@ -45,7 +53,12 @@ class RegistreImpressionsAchat {
                 NatureDocumentAchat.REFUND.name(), List.of(new EtatImpression<>(FICHE, LIBELLE_FICHE,
                         "Yes.Stl.Front.Debit.RefundList.toolPrint", rendu(renderer, Modele.FICHE_AVOIR, piece))),
                 NatureDocumentAchat.DOCUMENT_TO_PAY.name(), List.of(new EtatImpression<>(FICHE, LIBELLE_FICHE,
-                        "Yes.Stl.Front.Debit.DocumentToPayList.toolPrint", rendu(renderer, Modele.FICHE_A_PAYER, piece))));
+                        "Yes.Stl.Front.Debit.DocumentToPayList.toolPrint", rendu(renderer, Modele.FICHE_A_PAYER, piece))),
+                NatureDocumentAchat.DELIVRY.name(), List.of(
+                        new EtatImpression<>(FICHE, LIBELLE_FICHE, DROITS_LIVRAISON,
+                                fiche -> renderer.rendre(fiche, cumul.cumul(fiche))),
+                        new EtatImpression<>(GROUPEE, LIBELLE_GROUPEE, DROITS_LIVRAISON,
+                                rendu(renderer, Modele.FICHE_LIVRAISON_GROUPEE, sansReglement))));
     }
 
     private static Function<DocumentAchatDetailDto, byte[]> rendu(PaiementApprouvePdfRenderer renderer, Modele modele,
