@@ -17,6 +17,8 @@ import org.openpdf.text.pdf.PdfPTable;
 import org.springframework.stereotype.Component;
 
 import java.math.BigDecimal;
+import java.text.DecimalFormat;
+import java.text.DecimalFormatSymbols;
 import java.time.Clock;
 import java.time.LocalDate;
 import java.time.format.DateTimeFormatter;
@@ -111,9 +113,11 @@ public class DiaPdfRenderer {
             ajouter(doc, champs("Entité", el(f.societe()), PROJET, el(f.projet()),
                     "Demande interne d'achat", texte(f.code()) + " " + texte(f.description())));
             List<List<String>> lignes = new ArrayList<>(offres.stream()
-                    .map(o -> List.of(el(o.fournisseur()), v(o.code()), v(o.totalHT()), v(o.totalTTC()))).toList());
-            lignes.add(List.of(ESTIMATION, "", v(d.estimation().ht()), v(d.estimation().ttc())));
-            ajouter(doc, tableau(List.of(FOURNISSEUR, "Offre", "Montant HT", "Montant TTC"), lignes));
+                    .map(o -> List.of(el(o.fournisseur()), v(o.code()), v(o.totalHT()), v(o.totalTVA()),
+                            v(o.totalTTC()))).toList());
+            Totaux e = d.estimation();
+            lignes.add(List.of(ESTIMATION, "", v(e.ht()), texte(e.tva()), v(e.ttc())));
+            ajouter(doc, tableau(List.of(FOURNISSEUR, "Offre", "Montant HT", "TVA", "Montant TTC"), lignes));
             if (!d.lignes().isEmpty()) {
                 section(doc, "Bordereau");
                 ajouter(doc, croise(offres, d.lignes()));
@@ -147,7 +151,7 @@ public class DiaPdfRenderer {
         Optional<OffreDemandeAchat> retenue = d.offres().stream().filter(OffreDemandeAchat::selectionnee).findFirst();
         String dateOffre = retenue.map(o -> texte(o.date())).orElse("");
         String montant = retenue.map(OffreDemandeAchat::totalTTC)
-                .map(m -> String.format(Locale.FRANCE, "%.3f dt", m)).orElse("");
+                .map(m -> montantLettre().format(m)).orElse("");
         return rendre(PageSize.A4, doc -> {
             if (d.fournisseurs().isEmpty()) {
                 ajouter(doc, paragraphe("Aucun fournisseur consulté.", NORMAL));
@@ -162,20 +166,24 @@ public class DiaPdfRenderer {
     }
 
     /** Texte du modèle BuySelectionSupplierChoice repris tel quel (décision 4) ; champs spécifiques absents → « — ». */
-    private static void lettre(Document doc, FournisseurDemandeAchat s, String dateOffre, String montant) {
+    private void lettre(Document doc, FournisseurDemandeAchat s, String dateOffre, String montant) {
+        ajouter(doc, paragraphe("La Présidente Directrice Générale de la Société", SECTION));
+        ajouter(doc, paragraphe("Du Pôle de Compétitivité Monastir-El Fejja", SECTION));
+        ajouter(doc, paragraphe("à", NORMAL));
+        ajouter(doc, paragraphe("Monsieur le Gérant de l'entreprise " + el(s.fournisseur()).toUpperCase(Locale.FRENCH),
+                SECTION));
         ajouter(doc, paragraphe("Tunis Le " + texte(s.lettreEnvoyee()), NORMAL));
-        ajouter(doc, paragraphe("REF/DG/DM/XXX/yy", NORMAL));
-        ajouter(doc, paragraphe("Monsieur le Gérant de l'entreprise", SECTION));
-        ajouter(doc, paragraphe(el(s.fournisseur()).toUpperCase(Locale.FRENCH), SECTION));
-        ajouter(doc, paragraphe("Fax :", NORMAL));
+        ajouter(doc, paragraphe(String.format("Ref : REF/DG/DM/XXX/%02d", LocalDate.now(horloge).getYear() % 100),
+                NORMAL));
         ajouter(doc, paragraphe("Projet : " + VIDE, NORMAL));
         ajouter(doc, paragraphe("Objet : " + VIDE, NORMAL));
         ajouter(doc, paragraphe("Votre offre du " + dateOffre, NORMAL));
-        ajouter(doc, paragraphe("Monsieur,", NORMAL));
-        ajouter(doc, paragraphe("Nous avons l'honneur de vous informer que votre offre d'un montant de " + montant
-                + " TTC a été retenue.", NORMAL));
-        ajouter(doc, paragraphe("Veuillez agréer, Monsieur, l'expression de nos salutations distinguées.", NORMAL));
-        ajouter(doc, paragraphe("mfcpole", NORMAL));
+        ajouter(doc, paragraphe("Monsieur;", NORMAL));
+        ajouter(doc, paragraphe("Suite à votre participation à la consultation citée en objet, j'ai l'honneur de vous"
+                + " informer que votre offre d'un montant de " + montant + " dt TTC a été retenue.", NORMAL));
+        ajouter(doc, paragraphe("A ce titre je vous prie de prendre l'attache des services de mfcpole pour finaliser"
+                + " les démarches d'usage.", NORMAL));
+        ajouter(doc, paragraphe("Veuillez agréer Monsieur, mes salutations distinguées", NORMAL));
     }
 
     /** Lignes du bordereau × fournisseurs : PU HT net de la ligne d'offre de même code, Total HT = PU × quantité de la DIA. */
@@ -200,6 +208,13 @@ public class DiaPdfRenderer {
     private static List<String> prixEtTotal(BigDecimal pu, BigDecimal quantite) {
         BigDecimal total = pu == null || quantite == null ? null : pu.multiply(quantite);
         return List.of(v(pu), v(total));
+    }
+
+    /** Modèle OMRAN « ### ### ##0.000 » : milliers séparés par une espace. */
+    private static DecimalFormat montantLettre() {
+        DecimalFormatSymbols s = DecimalFormatSymbols.getInstance(Locale.FRANCE);
+        s.setGroupingSeparator(' ');
+        return new DecimalFormat("#,##0.000", s);
     }
 
     private byte[] rendre(Rectangle page, Consumer<Document> corps) {
