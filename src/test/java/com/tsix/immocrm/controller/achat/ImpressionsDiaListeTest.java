@@ -54,6 +54,9 @@ class ImpressionsDiaListeTest {
     private static final String COMPARAISON = "comparaison";
     private static final String OUVERTURE = "ouverture-plis";
     private static final String CHOIX = "choix-fournisseur";
+    // DIA « Direct » : tous les états du registre (IMP-5c en a ajouté 5).
+    private static final String[] TOUS = {FICHE, "bordereau-prix", "bordereau-prix-vierge", "lettres-consultation",
+            COMPARAISON, "comparaison-differences", "comparaison-ponderee", OUVERTURE, CHOIX};
     private static final String CODES = "$[*].code";
     private static final String VIDE = "$";
     private static final String ROUTE_ABSENTE = "No static resource";
@@ -169,7 +172,7 @@ class ImpressionsDiaListeTest {
     @Test
     void t1_diaDirect_droitImpression_quatreEtatsDansLOrdre() throws Exception {
         lister(direct, compte).andExpect(status().isOk())
-                .andExpect(jsonPath(CODES, contains(FICHE, COMPARAISON, OUVERTURE, CHOIX)));
+                .andExpect(jsonPath(CODES, contains(TOUS)));
     }
 
     // T1 / décision 1 : entité liée par StrReport, aucun StrStatusReport → [] ; témoin : la DIA Direct liste 4 états.
@@ -178,7 +181,7 @@ class ImpressionsDiaListeTest {
         UUID liee = diaEntiteLieeSansStatut("A");
 
         lister(direct, compte).andExpect(status().isOk())
-                .andExpect(jsonPath(CODES, contains(FICHE, COMPARAISON, OUVERTURE, CHOIX)));
+                .andExpect(jsonPath(CODES, contains(TOUS)));
         lister(liee, compte).andExpect(status().isOk()).andExpect(jsonPath(VIDE, hasSize(0)));
     }
 
@@ -220,7 +223,7 @@ class ImpressionsDiaListeTest {
         AdmUser sansDroit = compteDe("IDIASD", DROIT_LECTURE);
 
         lister(direct, compte).andExpect(status().isOk())
-                .andExpect(jsonPath(CODES, contains(FICHE, COMPARAISON, OUVERTURE, CHOIX)));
+                .andExpect(jsonPath(CODES, contains(TOUS)));
         lister(direct, sansDroit).andExpect(status().isOk()).andExpect(jsonPath(VIDE, hasSize(0)));
     }
 
@@ -312,7 +315,7 @@ class ImpressionsDiaListeTest {
         AdmUser habilite = compteDe("IDIACF", DROIT_LECTURE, DROIT_IMPRESSION, DROIT_CONFIDENTIEL);
 
         lister(direct, habilite).andExpect(status().isOk())
-                .andExpect(jsonPath(CODES, contains(FICHE, COMPARAISON, OUVERTURE, CHOIX)));
+                .andExpect(jsonPath(CODES, contains(TOUS)));
         lister(direct, compte).andExpect(status().isOk()).andExpect(jsonPath(VIDE, hasSize(0)));
     }
 
