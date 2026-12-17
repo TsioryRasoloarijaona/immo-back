@@ -193,7 +193,8 @@ class ImpressionsLivraisonCumulTest {
         bl1(bc);
         UUID bl2 = bl2(bc);
 
-        assertThat(fiche(bl2)).containsPattern(Pattern.quote("900,00180,00"));
+        // amendé en revue : ordre OMRAN Base | TVA | Montant
+        assertThat(fiche(bl2)).containsPattern("900,00\\d+(,\\d+)?%180,00");
     }
 
     // BL1 seul (aucun BL antérieur) : cumul = BL1 — L1 commandé 10, antérieur 0, cumulé 4, HT 400 ; jamais 915.

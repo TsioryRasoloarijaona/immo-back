@@ -45,7 +45,7 @@ import static com.tsix.immocrm.web.export.MiseEnPagePdf.texte;
 @Component
 public class PaiementApprouvePdfRenderer {
 
-    /** Modèle OMRAN rendu ; VIREMENT et FICHE_COMMANDE n'ont pas « Edité le … » en pied de page. */
+    /** Modèle OMRAN rendu ; seuls VIREMENT et FICHE_COMMANDE n'ont pas « Edité le … » en pied (les deux BL l'ont). */
     public enum Modele {
         VIREMENT(true, false, false), FICHE_FACTURE(true, false, false), FICHE_AVOIR(false, false, false),
         FICHE_A_PAYER(false, false, false), FICHE_COMMANDE(false, true, true), FICHE_COMMANDE_GROUPEE(false, true, true),
@@ -103,10 +103,8 @@ public class PaiementApprouvePdfRenderer {
             new ColonneLigne<>(PU_HT.titre(), l -> chiffre(l.ligne().prixUnitaireHT()), true), cumulee(REMISE),
             cumulee(TVA), new ColonneLigne<>(TOTAL_HT.titre(), l -> chiffre(l.totalHT()), true),
             new ColonneLigne<>(TOTAL_TTC.titre(), l -> chiffre(l.totalTTC()), true));
-    private static final List<ColonneLigne<RecapTvaAchatDto>> TVA_CUMULEE = List.of(
-            new ColonneLigne<>(TVA.titre(), r -> taux(r.tauxTVA()), true),
-            new ColonneLigne<>("Base", r -> chiffre(r.base()), true),
-            new ColonneLigne<>("TVA", r -> chiffre(r.montantTVA()), true));
+    private static final List<ColonneLigne<RecapTvaAchatDto>> RECAP_TVA = colonnesTva(PaiementApprouvePdfRenderer::montant);
+    private static final List<ColonneLigne<RecapTvaAchatDto>> TVA_CUMULEE = colonnesTva(PaiementApprouvePdfRenderer::chiffre);
 
     /** Bandes propres au rendu : champs de nature en en-tête, lignes, récap TVA, totaux. */
     private record Bandes(List<String[]> champs, PdfPTable lignes, PdfPTable tva, PdfPTable totaux) {
@@ -335,15 +333,22 @@ public class PaiementApprouvePdfRenderer {
         PdfPTable table = tableau(3);
         table.setWidthPercentage(50);
         table.setHorizontalAlignment(Element.ALIGN_LEFT);
-        for (String colonne : new String[]{"Base", "TVA (%)", "Montant"}) {
-            table.addCell(entete(colonne));
+        for (ColonneLigne<RecapTvaAchatDto> colonne : RECAP_TVA) {
+            table.addCell(entete(colonne.titre()));
         }
         for (RecapTvaAchatDto r : recap) {
-            table.addCell(nouvelleCellule(montant(r.base()), true, false));
-            table.addCell(nouvelleCellule(taux(r.tauxTVA()), true, false));
-            table.addCell(nouvelleCellule(montant(r.montantTVA()), true, false));
+            for (ColonneLigne<RecapTvaAchatDto> colonne : RECAP_TVA) {
+                table.addCell(nouvelleCellule(colonne.valeur().apply(r), true, false));
+            }
         }
         return table;
+    }
+
+    /** Récap TVA OMRAN (BuyDocumentVatLine) : Base | TVA (%) | Montant. */
+    private static List<ColonneLigne<RecapTvaAchatDto>> colonnesTva(Function<BigDecimal, String> format) {
+        return List.of(new ColonneLigne<>("Base", r -> format.apply(r.base()), true),
+                new ColonneLigne<>(TVA.titre(), r -> taux(r.tauxTVA()), true),
+                new ColonneLigne<>("Montant", r -> format.apply(r.montantTVA()), true));
     }
 
     private static PdfPTable reglements(List<LigneReglementImprime> reglements) {
