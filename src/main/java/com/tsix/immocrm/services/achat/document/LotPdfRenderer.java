@@ -9,6 +9,7 @@ import org.springframework.stereotype.Component;
 
 import java.time.Clock;
 import java.util.function.Consumer;
+import java.util.function.UnaryOperator;
 
 import static com.tsix.immocrm.services.achat.document.ReglementPdfRenderer.titre;
 import static com.tsix.immocrm.web.export.MiseEnPagePdf.NORMAL;
@@ -30,7 +31,7 @@ public class LotPdfRenderer {
     // Titre imprimé repris d'OMRAN tel quel (décision 6 du spec).
     public byte[] comparatif(ImpressionLot lot) {
         return rendre(PageSize.A4.rotate(), "BORDEREAU DES PRIX", lot, false,
-                doc -> DecomptePdfRenderer.chapitres(doc, lot.comparatif().get()));
+                doc -> DecomptePdfRenderer.chapitres(doc, lot.comparatif().get(), UnaryOperator.identity()));
     }
 
     public byte[] etatPaiements(ImpressionLot lot) {
