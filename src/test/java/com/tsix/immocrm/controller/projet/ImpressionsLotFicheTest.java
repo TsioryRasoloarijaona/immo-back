@@ -329,10 +329,12 @@ class ImpressionsLotFicheTest {
 
     // ------------------------------------------------------------------ blocs 6b-2 (règle 8, décision 1)
 
-    // Règle 8 : les blocs de 6b-2 (Retenues, OPTIONS) sont omis du PDF 6b-1 ; témoin : titre présent.
+    // Règle 8, amendé par 6b-2 (accept. 1, accord du user 18/12) : les blocs Retenues, OPTIONS et Résiliation sont
+    // imprimés, libellés du modèle fautes comprises (« décénale », « Bloquer de la restitution »).
     @Test
-    void r8_blocs6b2_absents() throws Exception {
-        assertThat(texteFiche()).contains(compact("FICHE LOT : " + codeLot))
-                .doesNotContain(compact("Assurance décennale"), compact("Compte prorata"), compact("Bloquer la restitution"));
+    void r8_blocs6b2_presents() throws Exception {
+        assertThat(texteFiche()).contains(compact("FICHE LOT : " + codeLot), compact("Compte prorata"),
+                compact("Assurance décénale"), compact("Assurance TRC"), compact("Retenue forfaitaire"), "OPTIONS",
+                compact("Résiliation"), compact("Bloquer de la restitution de la retenue de garantie"));
     }
 }

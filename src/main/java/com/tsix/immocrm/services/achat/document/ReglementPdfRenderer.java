@@ -167,7 +167,7 @@ public class ReglementPdfRenderer {
         return texte(valeur).toUpperCase(Locale.FRENCH);
     }
 
-    private static String coche(boolean valeur) {
+    static String coche(boolean valeur) {
         return valeur ? "[X]" : "[ ]";
     }
 
