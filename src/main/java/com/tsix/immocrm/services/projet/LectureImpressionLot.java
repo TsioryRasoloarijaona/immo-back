@@ -29,6 +29,7 @@ public class LectureImpressionLot {
                 m.getStrStatus() == null ? null : m.getStrStatus().getId()),
                 p == null || p.getCfgCompany() == null ? null : p.getCfgCompany().getDescription(),
                 p == null ? null : p.getDescription(), TierNomFormatter.nom(m.getCfgSupplier()),
-                () -> donnees.comparatif(id), () -> donnees.paiements(id, null));
+                () -> donnees.comparatif(id), () -> donnees.paiements(id, null),
+                () -> new FicheLot(lots.lot(id), lots.suivi(id), donnees.historique(id)));
     }
 }

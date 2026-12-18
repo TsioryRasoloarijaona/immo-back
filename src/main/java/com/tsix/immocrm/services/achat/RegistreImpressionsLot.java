@@ -11,9 +11,11 @@ import java.util.Map;
 @Component
 class RegistreImpressionsLot {
 
+    private static final String FICHE = "fiche";
     private static final String COMPARATIF = "comparatif";
     private static final String ETAT_PAIEMENTS = "etat-paiements";
     private static final Map<String, String> CODES_OMRAN = Map.of(
+            FICHE, "PrjMarketFiche",
             COMPARATIF, "PrjMarketWorkingOutComparaison",
             ETAT_PAIEMENTS, "PrjMarketBalanceSheet");
 
@@ -21,6 +23,7 @@ class RegistreImpressionsLot {
 
     RegistreImpressionsLot(LotPdfRenderer renderer) {
         etats = List.of(
+                new EtatImpression<>(FICHE, "FICHE LOT", RegistreImpressionsDecompte.DROIT_IMPRESSION, renderer::fiche),
                 new EtatImpression<>(COMPARATIF, "Tableau comparatif des quantités et des dépenses exécutés et prévues",
                         RegistreImpressionsDecompte.DROIT_IMPRESSION, renderer::comparatif),
                 new EtatImpression<>(ETAT_PAIEMENTS, "ETAT DES PAIEMENTS", RegistreImpressionsDecompte.DROIT_IMPRESSION,
