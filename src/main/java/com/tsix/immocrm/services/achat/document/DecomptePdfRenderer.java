@@ -155,7 +155,7 @@ public class DecomptePdfRenderer {
     }
 
     /** Tableau dont les colonnes à partir de {@code premiereChiffree} sont alignées à droite. */
-    private static PdfPTable chiffres(List<String> entetes, List<List<String>> lignes, int premiereChiffree) {
+    static PdfPTable chiffres(List<String> entetes, List<List<String>> lignes, int premiereChiffree) {
         PdfPTable table = cadre(entetes.size());
         table.setHeaderRows(1);
         entetes.forEach(t -> table.addCell(entete(t)));

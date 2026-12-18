@@ -19,6 +19,10 @@ public record RetenueGarantieDto(
         @Schema(description = "Vrai si ce lot gère le compte prorata du projet (PrjProject.ManageProrataPrjMarketId).")
         boolean gestionnaireCompteProrata,
         @Schema(description = "Compte prorata à rembourser.") BigDecimal aRembourser,
-        @Schema(description = "Compte prorata remboursé (factures du projet).") BigDecimal remboursement
+        @Schema(description = "Compte prorata remboursé (factures du projet).") BigDecimal remboursement,
+        @Schema(description = "Retenue effective sur les factures seules (InvoiceTotalWarrantyAmount).")
+        BigDecimal retenueFactures,
+        @Schema(description = "Retenue effective sur les avenants facturés (ClausesInvoicedWarrantyAmount).")
+        BigDecimal retenueAvenantsFactures
 ) {
 }

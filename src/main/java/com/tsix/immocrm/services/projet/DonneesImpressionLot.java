@@ -161,6 +161,16 @@ class DonneesImpressionLot {
         return lignes;
     }
 
+    /** Historique du lot ({@code StrHistory.ObjectId}), du plus ancien au plus récent, départage par PKey. */
+    List<FicheLot.Historique> historique(UUID lot) {
+        List<?> lignes = em.createNativeQuery("""
+                        SELECT h.AdmUserDescription, CAST(h.DocDate AS date), h.StrStatusDescription FROM StrHistory h
+                        WHERE h.ObjectId = :lot ORDER BY h.DocDate ASC, h.PKey ASC""")
+                .setParameter(LOT, lot.toString()).getResultList();
+        return lignes.stream().map(Object[].class::cast)
+                .map(r -> new FicheLot.Historique((String) r[0], jour(r[1]), (String) r[2])).toList();
+    }
+
     private static LocalDate jour(Object v) {
         return switch (v) {
             case java.sql.Date d -> d.toLocalDate();

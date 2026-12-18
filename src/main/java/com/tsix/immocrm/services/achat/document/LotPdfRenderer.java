@@ -18,7 +18,7 @@ import static com.tsix.immocrm.web.export.MiseEnPagePdf.ajouter;
 import static com.tsix.immocrm.web.export.MiseEnPagePdf.paragraphe;
 import static com.tsix.immocrm.web.export.MiseEnPagePdf.texte;
 
-/** Rendus PDF d'un lot : comparatif, état des paiements (FEATURE-imp6-impression-lots.md 6a). */
+/** Rendus PDF d'un lot : comparatif, état des paiements, fiche (FEATURE-imp6-impression-lots.md 6a, 6b-1). */
 @Component
 public class LotPdfRenderer {
 
@@ -37,6 +37,11 @@ public class LotPdfRenderer {
     public byte[] etatPaiements(ImpressionLot lot) {
         return rendre(PageSize.A4, "ETAT DES PAIEMENTS", lot, true,
                 doc -> ajouter(doc, DecomptePdfRenderer.etatPaiements(lot.paiements().get())));
+    }
+
+    public byte[] fiche(ImpressionLot lot) {
+        return rendre(PageSize.A4.rotate(), "FICHE LOT : " + texte(lot.code()), lot, true,
+                doc -> FicheLotPdf.corps(doc, lot.fiche().get()));
     }
 
     private byte[] rendre(Rectangle page, String titre, ImpressionLot lot, boolean fournisseur, Consumer<Document> corps) {
