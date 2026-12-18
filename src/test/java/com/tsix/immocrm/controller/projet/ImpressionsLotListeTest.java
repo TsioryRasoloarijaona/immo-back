@@ -47,6 +47,7 @@ class ImpressionsLotListeTest {
     private static final String IMPRESSION = "/api/projet/lots/{id}/impressions/{code}.pdf";
     private static final String DROIT_IMPRESSION = "Yes.Prj.Front.Market.MarketMonitoringList.toolPrint";
     private static final String TYPE_RAPPORT = "Yes.Prj.Front.Market.MarketMonitoring";
+    private static final String FICHE = "fiche";
     private static final String COMPARATIF = "comparatif";
     private static final String ETAT_PAIEMENTS = "etat-paiements";
     private static final String INCONNU = "inconnu";
@@ -176,13 +177,13 @@ class ImpressionsLotListeTest {
 
     // ------------------------------------------------------------------ 1. liste
 
-    // 6a / acceptation 1 : lot au statut lié + toolPrint → exactement comparatif puis etat-paiements (Sorting), pas fiche.
+    // 6a / acceptation 1, amendée en 6b-1 : lot au statut lié + toolPrint → exactement fiche, comparatif, etat-paiements (Sorting).
     @Test
-    void a1_statutLie_droitImpression_deuxEtatsDansLOrdre_sansFiche() throws Exception {
+    void a1_statutLie_droitImpression_troisEtatsDansLOrdre() throws Exception {
         MockHttpServletResponse r = lister(complet, lot);
 
         assertThat(r.getStatus()).as(corps(r)).isEqualTo(200);
-        assertThat(codes(r)).containsExactly(COMPARATIF, ETAT_PAIEMENTS);
+        assertThat(codes(r)).containsExactly(FICHE, COMPARATIF, ETAT_PAIEMENTS);
     }
 
     // Règles figées (visibilité par statut) : lot à un statut sans StrStatusReport → [] ; témoin : lot au statut lié.
@@ -194,7 +195,7 @@ class ImpressionsLotListeTest {
         MockHttpServletResponse r = lister(complet, lotNonLie);
 
         assertAll(
-                () -> assertThat(codes(temoin)).as(TEMOIN, corps(temoin)).containsExactly(COMPARATIF, ETAT_PAIEMENTS),
+                () -> assertThat(codes(temoin)).as(TEMOIN, corps(temoin)).containsExactly(FICHE, COMPARATIF, ETAT_PAIEMENTS),
                 () -> assertThat(r.getStatus()).as(corps(r)).isEqualTo(200),
                 () -> assertThat(codes(r)).isEmpty());
     }
@@ -206,7 +207,7 @@ class ImpressionsLotListeTest {
         MockHttpServletResponse r = lister(sansImpression, lot);
 
         assertAll(
-                () -> assertThat(codes(temoin)).as(TEMOIN, corps(temoin)).containsExactly(COMPARATIF, ETAT_PAIEMENTS),
+                () -> assertThat(codes(temoin)).as(TEMOIN, corps(temoin)).containsExactly(FICHE, COMPARATIF, ETAT_PAIEMENTS),
                 () -> assertThat(r.getStatus()).as(corps(r)).isEqualTo(200),
                 () -> assertThat(codes(r)).isEmpty());
     }
@@ -220,7 +221,7 @@ class ImpressionsLotListeTest {
         MockHttpServletResponse r = lister(complet, multi);
 
         assertAll(
-                () -> assertThat(codes(temoin)).as(TEMOIN, corps(temoin)).containsExactly(COMPARATIF, ETAT_PAIEMENTS),
+                () -> assertThat(codes(temoin)).as(TEMOIN, corps(temoin)).containsExactly(FICHE, COMPARATIF, ETAT_PAIEMENTS),
                 () -> assertThat(r.getStatus()).as(corps(r)).isEqualTo(200),
                 () -> assertThat(codes(r)).isEmpty());
     }
@@ -244,7 +245,7 @@ class ImpressionsLotListeTest {
 
     // Acceptation 2 : 200 application/pdf, inline, nom « <code>-<code lot>.pdf », corps %PDF (lot sans ligne ni pièce).
     @ParameterizedTest(name = "{0}")
-    @ValueSource(strings = {COMPARATIF, ETAT_PAIEMENTS})
+    @ValueSource(strings = {FICHE, COMPARATIF, ETAT_PAIEMENTS})
     void a2_chaqueCode_200_pdf_nomDeFichier(String code) throws Exception {
         MockHttpServletResponse r = imprimer(complet, lot, code);
 
@@ -301,9 +302,9 @@ class ImpressionsLotListeTest {
                 () -> assertThat(corps(refus)).doesNotContain(ROUTE_ABSENTE));
     }
 
-    // Ordre 3 : code inconnu, ou « fiche » (hors 6a) → 404 sans PDF ; témoin 200.
+    // Ordre 3 : code inconnu → 404 sans PDF ; témoin 200.
     @ParameterizedTest(name = "{0}")
-    @ValueSource(strings = {INCONNU, "fiche"})
+    @ValueSource(strings = {INCONNU})
     void a2_codeInconnu_404(String code) throws Exception {
         MockHttpServletResponse temoin = imprimer(complet, lot, COMPARATIF);
         MockHttpServletResponse refus = imprimer(complet, lot, code);
@@ -315,7 +316,7 @@ class ImpressionsLotListeTest {
                 () -> assertThat(estPdf(refus.getContentAsByteArray())).isFalse());
     }
 
-    // Ordre 3 : états masqués par le statut (lot au statut non lié, lot multi-fournisseurs) → 404 sur les 2 codes ; témoin 200.
+    // Ordre 3 : états masqués par le statut (lot au statut non lié, lot multi-fournisseurs) → 404 sur les 3 codes ; témoin 200.
     @Test
     void a2_codeMasqueParLeStatut_404() throws Exception {
         UUID lotNonLie = lotStatutNonLie();
@@ -324,7 +325,7 @@ class ImpressionsLotListeTest {
         MockHttpServletResponse temoin = imprimer(complet, lot, ETAT_PAIEMENTS);
         assertThat(temoin.getStatus()).as(TEMOIN, corps(temoin)).isEqualTo(200);
         for (UUID masque : List.of(lotNonLie, multi)) {
-            for (String code : List.of(COMPARATIF, ETAT_PAIEMENTS)) {
+            for (String code : List.of(FICHE, COMPARATIF, ETAT_PAIEMENTS)) {
                 MockHttpServletResponse refus = imprimer(complet, masque, code);
                 assertAll(code,
                         () -> assertThat(refus.getStatus()).isEqualTo(404),
