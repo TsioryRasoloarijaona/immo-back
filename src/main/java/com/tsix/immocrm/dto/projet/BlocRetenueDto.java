@@ -20,5 +20,13 @@ public record BlocRetenueDto(
             @Schema(description = "Retenue des avenants.") BigDecimal avenant,
             @Schema(description = "Retenue des décomptes ou des factures.") BigDecimal total
     ) {
+
+        /** Total imprimé de la colonne : Montant + Avenant (null compte pour 0 ; null si les deux le sont). */
+        public BigDecimal cumul() {
+            if (avenant == null) {
+                return total;
+            }
+            return total == null ? avenant : total.add(avenant);
+        }
     }
 }

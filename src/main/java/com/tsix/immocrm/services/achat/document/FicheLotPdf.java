@@ -2,13 +2,17 @@ package com.tsix.immocrm.services.achat.document;
 
 import com.tsix.immocrm.domain.projet.MontantsLot;
 import com.tsix.immocrm.dto.projet.BlocAvanceDto;
+import com.tsix.immocrm.dto.projet.BlocRetenueDto;
+import com.tsix.immocrm.dto.projet.BlocRetenueDto.PartRetenueDto;
 import com.tsix.immocrm.dto.projet.ColonneCoutDto;
+import com.tsix.immocrm.dto.projet.ColonneRetenueDto;
 import com.tsix.immocrm.dto.projet.ColonneSuiviDto;
 import com.tsix.immocrm.dto.projet.FicheEtendueLotDto;
 import com.tsix.immocrm.dto.projet.GeneralLotDto;
 import com.tsix.immocrm.dto.projet.LotDetailDto;
 import com.tsix.immocrm.dto.projet.LotListItemDto;
 import com.tsix.immocrm.dto.projet.RetenueGarantieDto;
+import com.tsix.immocrm.dto.projet.RetenuesLotDto;
 import com.tsix.immocrm.dto.projet.SuiviLotDto.ColonnesSuiviDto;
 import com.tsix.immocrm.dto.projet.TrioDto;
 import com.tsix.immocrm.services.projet.FicheLot;
@@ -22,6 +26,7 @@ import java.util.function.Function;
 
 import static com.tsix.immocrm.services.achat.document.DecomptePdfRenderer.chiffres;
 import static com.tsix.immocrm.services.achat.document.ReglementPdfRenderer.cadre;
+import static com.tsix.immocrm.services.achat.document.ReglementPdfRenderer.coche;
 import static com.tsix.immocrm.services.achat.document.ReglementPdfRenderer.section;
 import static com.tsix.immocrm.web.export.MiseEnPagePdf.NORMAL;
 import static com.tsix.immocrm.web.export.MiseEnPagePdf.ajouter;
@@ -44,6 +49,13 @@ final class FicheLotPdf {
     private static final String REMBOURSEMENT = "Remboursement";
     private static final String DEBUT = "Début";
     private static final String FIN = "Fin";
+    private static final String TAUX_MODELE = "Taux";
+    private static final String EST_BASE_MODELE = "Est.de base";
+    private static final String CONFIDENTIELLE = "Confidentielle";
+    private static final String MARCHE_AJUSTE = "Marché ajusté";
+    private static final String DECOMPTE = "Décompté";
+    private static final String FACTURE = "Facturé";
+    private static final String RETENUES = "Retenues";
 
     private FicheLotPdf() {
     }
@@ -53,7 +65,11 @@ final class FicheLotPdf {
         enteteLot(doc, lot);
         general(doc, lot.general());
         suivi(doc, fiche);
+        retenues(doc, fiche);
         dates(doc, lot);
+        options(doc, fiche);
+        section(doc, "Résiliation");
+        champs(doc, List.of("Date", texte(lot.fiche().dateResiliation()), "Cause", texte(lot.fiche().causeResiliation())));
         section(doc, "AUTRES");
         ajouter(doc, paragraphe("Description détaillée : " + texte(lot.fiche().descriptionDetaillee()), NORMAL));
         ajouter(doc, paragraphe("Notes : " + texte(lot.lot().notes()), NORMAL));
@@ -88,7 +104,7 @@ final class FicheLotPdf {
                 trio(EST_CONFIDENTIELLE, g.estimationConfidentielle()),
                 trio(MARCHE, g.marche()),
                 trio("Modification BDPF", g.modificationBdpf()),
-                trio("Marché ajusté", g.marcheAjuste())), 1));
+                trio(MARCHE_AJUSTE, g.marcheAjuste())), 1));
         ColonneCoutDto p = g.coutPrevisionnel();
         ColonneCoutDto r = g.coutReel();
         List<List<String>> lignes = new ArrayList<>(List.of(
@@ -123,7 +139,7 @@ final class FicheLotPdf {
                 colonnes("Total", c, ColonneSuiviDto::totalTTC),
                 colonnes(AVENANTS, c, ColonneSuiviDto::avenantsTTC),
                 colonnes("Coût", c, ColonneSuiviDto::coutTTC),
-                colonnes("Retenues", c, ColonneSuiviDto::retenues),
+                colonnes(RETENUES, c, ColonneSuiviDto::retenues),
                 colonnes(REMBOURSEMENT, c, ColonneSuiviDto::remboursement),
                 colonnes("Régulation", c, ColonneSuiviDto::regulation)), 1));
         BlocAvanceDto m = fiche.suivi().avanceMarche();
@@ -142,7 +158,7 @@ final class FicheLotPdf {
                 List.of(TAUX, texte(rg.taux())),
                 List.of(EST_BASE, texte(rg.estBase())),
                 List.of(EST_CONFIDENTIELLE, texte(rg.confidentielle())),
-                List.of("Marché ajusté", texte(rg.marcheAjuste())),
+                List.of(MARCHE_AJUSTE, texte(rg.marcheAjuste())),
                 List.of(AVENANTS, texte(rg.retenueAvenantsFactures())),
                 List.of("Factures", texte(rg.retenueFactures())),
                 List.of("Retenue", texte(rg.retenue())),
@@ -153,6 +169,80 @@ final class FicheLotPdf {
                 List.of("À rembourser", texte(rg.aRembourser())),
                 List.of(REMBOURSEMENT, texte(rg.remboursement())),
                 List.of("Gestionnaire du compte prorata", texte(rg.gestionnaireCompteProrata()))), 1));
+    }
+
+    // Libellés et erreurs du modèle OMRAN repris tels quels (voir FEATURE-imp6-impression-lots.md IMP-6b-2).
+    private static void retenues(Document doc, FicheLot fiche) {
+        RetenuesLotDto r = fiche.suivi().retenues();
+        BlocRetenueDto p = r.compteProrata();
+        section(doc, RETENUES);
+        blocRetenue(doc, "Compte prorata", p, texte(p.facture().cumul()), List.of(
+                List.of(TAUX_MODELE, enPourcent(p.taux())),
+                List.of(EST_BASE_MODELE, enPourcent(fiche.lot().tauxAvance())),
+                List.of(CONFIDENTIELLE, texte(p.confidentielle())),
+                List.of(MARCHE_AJUSTE, texte(p.marcheAjuste()))));
+        assurance(doc, "Assurance décénale", r.assuranceDecennale());
+        assurance(doc, "Assurance TRC", r.assuranceTrc());
+        ColonneRetenueDto d = r.decompte();
+        ColonneRetenueDto f = r.facture();
+        ajouter(doc, chiffres(List.of("", DECOMPTE, FACTURE), List.of(
+                List.of("Retenue forfaitaire", texte(d.retenueForfaitaire()), texte(f.retenueForfaitaire())),
+                List.of("Pénalité compte prorata", "", texte(f.penaliteCompteProrata())),
+                List.of("Pénalité RG", "", texte(f.penaliteRg())),
+                List.of("Bloquage RG", texte(d.blocageRg()), texte(f.blocageRg())),
+                List.of("Pénalité avance", texte(d.penaliteAvance()), texte(f.penaliteAvance())),
+                List.of(RETENUES, texte(d.retenues()), texte(f.retenues()))), 1));
+    }
+
+    private static void assurance(Document doc, String titre, BlocRetenueDto b) {
+        blocRetenue(doc, titre, b, texte(b.decompte().avenant()), List.of(
+                List.of(TAUX_MODELE, enPourcent(b.taux())),
+                List.of("Cote-part", texte(b.quotePart())),
+                List.of(EST_BASE_MODELE, texte(b.estBase())),
+                List.of(CONFIDENTIELLE, texte(b.confidentielle())),
+                List.of(MARCHE_AJUSTE, texte(b.marcheAjuste()))));
+    }
+
+    /** Colonne gauche du bloc à côté des lignes Montant / Avenant / Total décomptées et facturées. */
+    private static void blocRetenue(Document doc, String titre, BlocRetenueDto b, String avenantDecompte,
+                                    List<List<String>> gauche) {
+        PartRetenueDto d = b.decompte();
+        PartRetenueDto f = b.facture();
+        List<List<String>> centre = List.of(
+                List.of("Montant", texte(d.total()), texte(f.total())),
+                List.of("Avenant", avenantDecompte, texte(f.avenant())),
+                List.of("Total", texte(d.cumul()), texte(f.cumul())));
+        List<List<String>> lignes = new ArrayList<>();
+        for (int i = 0; i < gauche.size(); i++) {
+            List<String> ligne = new ArrayList<>(gauche.get(i));
+            ligne.addAll(i < centre.size() ? centre.get(i) : List.of("", "", ""));
+            lignes.add(ligne);
+        }
+        ajouter(doc, chiffres(List.of(titre, "", "", DECOMPTE, FACTURE), lignes, 1));
+    }
+
+    private static void options(Document doc, FicheLot fiche) {
+        LotDetailDto lot = fiche.lot();
+        FicheEtendueLotDto f = lot.fiche();
+        section(doc, "OPTIONS");
+        champs(doc, List.of(
+                "Variation dans la masse", enPourcent(f.variationMassePct()),
+                "Taux de remboursement des  appros", enPourcent(f.tauxRemboursementApproPct()),
+                "Total des points pour la décomposition", texte(f.totalPoints()),
+                "TVA", enPourcent(lot.tvaDefaut())));
+        // Colonne liée à chaque case dans le modèle, pas celle que suggère le libellé (réponse du manager n° 2).
+        boolean retenueTravaux = f.retenueSurTravauxSupp();
+        List.of(coche(lot.avecDecomposition()) + " Avec décomposition",
+                coche(fiche.suivi().retenueGarantie().gestionnaireCompteProrata())
+                        + " Appliquer le remise sur les travaux supplémentaires",
+                coche(f.remiseSurTravauxSupp()) + " Appliquer le retenue sur les travaux supplémentaires",
+                coche(retenueTravaux) + " Bloquer de la restitution de la retenue de garantie",
+                coche(retenueTravaux) + " Multi-fournisseurs",
+                coche(f.avancementSurQuantites())
+                        + " Saisie des décomptes basée sur les quantités exécutées (sinon sur le cumul)",
+                coche(f.avancementParLigne())
+                        + " Possibilité de saisir l'avancement (sinon le coefficient ) par ligne de décompte")
+                .forEach(c -> ajouter(doc, paragraphe(c, NORMAL)));
     }
 
     private static void dates(Document doc, LotDetailDto lot) {
@@ -212,6 +302,10 @@ final class FicheLotPdf {
 
     private static String pourcent(BigDecimal fraction) {
         return fraction == null ? "" : texte(MontantsLot.pourcentage(fraction)) + " %";
+    }
+
+    private static String enPourcent(BigDecimal pct) {
+        return pct == null ? "" : texte(pct) + " %";
     }
 
     private static String nombre(BigDecimal valeur) {

@@ -42,6 +42,8 @@ public record FicheEtendueLotDto(
         BigDecimal montantAssuranceTRC,
         @Schema(description = "Avancement facturé, fraction 0–1 (= avancement de la liste des lots).") BigDecimal avancementFacture,
         @Schema(description = "Avancement décompté, fraction 0–1 : (décomptes HT − dépassements) / bordereau HT.")
-        BigDecimal avancementDecompte
+        BigDecimal avancementDecompte,
+        @Schema(description = "Avancement basé sur les quantités (AchievmentBasedOnQuantity) ; case « Saisie des décomptes… » de la fiche imprimée.")
+        boolean avancementSurQuantites
 ) {
 }

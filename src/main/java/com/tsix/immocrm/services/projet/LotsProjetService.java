@@ -335,7 +335,8 @@ public class LotsProjetService {
                 Boolean.TRUE.equals(m.getExecutedQuantityBasedInsert()),
                 Boolean.TRUE.equals(m.getCanEditWorkingOutLineByAchivement()), jour(m.getCancellationDate()),
                 m.getCancellationCause(), m.getDescriptionLong(), m.getInsuranceDECAmount(), m.getInsuranceTRCAmount(),
-                calcul.avancementFacture(), calcul.avancementDecompte());
+                calcul.avancementFacture(), calcul.avancementDecompte(),
+                Boolean.TRUE.equals(m.getAchievmentBasedOnQuantity()));
     }
 
     public List<DemandeAchatLotDto> demandesAchat(UUID id) {

@@ -75,6 +75,9 @@ public class PrjMarket extends AuditOmran implements ObjetWorkflow {
     @Column(name = "ExecutedQuantityBasedInsert")
     private Boolean executedQuantityBasedInsert;
 
+    @Column(name = "AchievmentBasedOnQuantity")
+    private Boolean achievmentBasedOnQuantity;
+
     @Column(name = "BlokWarrantyRestitution")
     private Boolean blokWarrantyRestitution;
 
