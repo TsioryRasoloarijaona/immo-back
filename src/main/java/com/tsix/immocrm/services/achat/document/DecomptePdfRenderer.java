@@ -28,6 +28,7 @@ import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
 import java.util.function.Consumer;
+import java.util.function.UnaryOperator;
 import java.util.stream.Collectors;
 
 import static com.tsix.immocrm.services.achat.document.ReglementPdfRenderer.cadre;
@@ -90,8 +91,7 @@ public class DecomptePdfRenderer {
             section(doc, "Résultat du décompte");
             ajouter(doc, chiffres(List.of(DESIGNATION, "MHT", TVA, "MTTC"), resultat(d), 1));
             section(doc, "Etat des paiements des décomptes");
-            ajouter(doc, chiffres(List.of("Date", "Description", "A payer", "Payé", "Solde"), paiements(d.paiements()),
-                    2));
+            ajouter(doc, etatPaiements(d.paiements()));
         });
     }
 
@@ -110,17 +110,28 @@ public class DecomptePdfRenderer {
     }
 
     public byte[] comparatif(ImpressionDecompte d) {
-        return rendre(PageSize.A4.rotate(), d, List.of(), doc -> {
-            List<Rang> groupes = d.comparatif().stream().filter(rang -> rang.ligne() == null).toList();
-            List<Ligne> lignes = d.comparatif().stream().map(Rang::ligne).filter(Objects::nonNull).toList();
-            Set<UUID> connus = groupes.stream().map(Rang::groupe).collect(Collectors.toSet());
-            for (Rang g : groupes) {
-                chapitre(doc, texte(g.description()),
-                        lignes.stream().filter(l -> g.groupe().equals(l.groupe())).toList());
-            }
-            chapitre(doc, "Sans chapitre", lignes.stream()
-                    .filter(l -> l.groupe() == null || !connus.contains(l.groupe())).toList());
-        });
+        return rendre(PageSize.A4.rotate(), d, List.of(), doc -> chapitres(doc, d.comparatif(), BigDecimal::abs));
+    }
+
+    /**
+     * Corps du comparatif, partagé avec l'impression du lot : un tableau par chapitre, « Sans chapitre » en dernier.
+     * {@code quantiteMoins} : le décompte imprime la quantité « Moins » en valeur absolue, le lot avec son signe (spec 6a).
+     */
+    static void chapitres(Document doc, List<Rang> comparatif, UnaryOperator<BigDecimal> quantiteMoins) {
+        List<Rang> groupes = comparatif.stream().filter(rang -> rang.ligne() == null).toList();
+        List<Ligne> lignes = comparatif.stream().map(Rang::ligne).filter(Objects::nonNull).toList();
+        Set<UUID> connus = groupes.stream().map(Rang::groupe).collect(Collectors.toSet());
+        for (Rang g : groupes) {
+            chapitre(doc, texte(g.description()), lignes.stream().filter(l -> g.groupe().equals(l.groupe())).toList(),
+                    quantiteMoins);
+        }
+        chapitre(doc, "Sans chapitre", lignes.stream()
+                .filter(l -> l.groupe() == null || !connus.contains(l.groupe())).toList(), quantiteMoins);
+    }
+
+    /** Tableau de l'état des paiements, partagé avec l'impression du lot. */
+    static PdfPTable etatPaiements(List<Paiement> paiements) {
+        return chiffres(List.of("Date", "Description", "A payer", "Payé", "Solde"), paiements(paiements), 2);
     }
 
     private byte[] rendre(Rectangle page, ImpressionDecompte d, List<String> marche, Consumer<Document> corps) {
@@ -312,7 +323,7 @@ public class DecomptePdfRenderer {
     }
 
     /** Chapitre du comparatif (modèle PrjWorkingOutWithoutDecompositionComparaison) ; « En moins » en valeur absolue. */
-    private static void chapitre(Document doc, String libelle, List<Ligne> lignes) {
+    private static void chapitre(Document doc, String libelle, List<Ligne> lignes, UnaryOperator<BigDecimal> quantiteMoins) {
         if (lignes.isEmpty()) {
             return;
         }
@@ -330,7 +341,7 @@ public class DecomptePdfRenderer {
             table.addCell(c);
         }
         COMPARATIF_SOUS_ENTETES.forEach(t -> table.addCell(entete(t)));
-        List<List<String>> rangees = new ArrayList<>(lignes.stream().map(DecomptePdfRenderer::comparaison).toList());
+        List<List<String>> rangees = new ArrayList<>(lignes.stream().map(l -> comparaison(l, quantiteMoins)).toList());
         Ecarts t = lignes.stream().map(Ecarts::de).reduce(Ecarts.NUL, Ecarts::plus);
         List<String> sousTotal = new ArrayList<>(Collections.nCopies(9, ""));
         sousTotal.set(1, "Sous total chapitre " + libelle);
@@ -340,12 +351,12 @@ public class DecomptePdfRenderer {
         ajouter(doc, table);
     }
 
-    private static List<String> comparaison(Ligne l) {
+    private static List<String> comparaison(Ligne l, UnaryOperator<BigDecimal> quantiteMoins) {
         Ecarts e = Ecarts.de(l);
         BigDecimal ecartQuantite = z(l.quantiteCumulee()).subtract(z(l.quantitePrevue()));
         return List.of(texte(l.code()), texte(l.description()), texte(l.unite()), texte(l.quantitePrevue()),
                 texte(l.quantiteCumulee()), texte(ecartQuantite.max(BigDecimal.ZERO)),
-                texte(ecartQuantite.min(BigDecimal.ZERO).abs()), texte(l.prixPrevu()), texte(l.prixHT()),
+                texte(quantiteMoins.apply(ecartQuantite.min(BigDecimal.ZERO))), texte(l.prixPrevu()), texte(l.prixHT()),
                 texte(e.prevue()), texte(e.faite()), texte(e.enPlus()), texte(e.enMoins().abs()));
     }
 
