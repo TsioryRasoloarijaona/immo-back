@@ -70,7 +70,7 @@ class ImpressionsLotFicheTest {
     private static final String AVANCE_MARCHE = "$.avanceMarche.marche";
     private static final String AVANCE_VALIDEE = "$.avanceMarche.validee";
     private static final String RG_AJUSTE = "$.retenueGarantie.marcheAjuste";
-    private static final String RG_FACTURES = "$.retenueGarantie.factures";
+    private static final String RG_FACTURES = "$.retenueGarantie.retenueFactures";
 
     @Autowired private MockMvc mockMvc;
     @Autowired private JdbcTemplate jdbc;

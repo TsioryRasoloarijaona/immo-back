@@ -143,8 +143,8 @@ final class FicheLotPdf {
                 List.of(EST_BASE, texte(rg.estBase())),
                 List.of(EST_CONFIDENTIELLE, texte(rg.confidentielle())),
                 List.of("Marché ajusté", texte(rg.marcheAjuste())),
-                List.of(AVENANTS, texte(rg.avenants())),
-                List.of("Factures", texte(rg.factures())),
+                List.of(AVENANTS, texte(rg.retenueAvenantsFactures())),
+                List.of("Factures", texte(rg.retenueFactures())),
                 List.of("Retenue", texte(rg.retenue())),
                 List.of(VALIDEE, texte(rg.validee())),
                 List.of("Restituée", texte(rg.restituee())),
@@ -152,7 +152,7 @@ final class FicheLotPdf {
         ajouter(doc, chiffres(List.of("À rembourser", ""), List.of(
                 List.of("À rembourser", texte(rg.aRembourser())),
                 List.of(REMBOURSEMENT, texte(rg.remboursement())),
-                List.of("Gestionnaire du prorata", texte(rg.gestionnaireCompteProrata()))), 1));
+                List.of("Gestionnaire du compte prorata", texte(rg.gestionnaireCompteProrata()))), 1));
     }
 
     private static void dates(Document doc, LotDetailDto lot) {

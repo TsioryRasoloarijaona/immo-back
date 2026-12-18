@@ -322,7 +322,8 @@ public final class CalculLot {
         return new RetenueGarantieDto(pourcentage(taux), sur(taux, t.forfaitTTC()), sur(taux, est.ttc()),
                 arrondi(taux.multiply(marcheAjuste.ttc())), arrondi(s(AV_RG)), arrondi(factureesPrevues), arrondi(retenue),
                 arrondi(s(RG_VALIDEE)), arrondi(s(RG_RESTITUEE)), arrondi(reste), d.gestionnaire(),
-                arrondi(s(FAC_REMB_PRORATA).add(s(PROPORTION))), arrondi(s(FAC_PRORATA_PROJET)));
+                arrondi(s(FAC_REMB_PRORATA).add(s(PROPORTION))), arrondi(s(FAC_PRORATA_PROJET)),
+                arrondi(s(FAC_RG)), arrondi(s(FAV_RG)));
     }
 
     private RetenuesLotDto retenues() {
