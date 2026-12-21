@@ -1,5 +1,7 @@
 package com.tsix.immocrm.services.projet;
 
+import com.tsix.immocrm.dto.projet.BordereauDto;
+import com.tsix.immocrm.dto.projet.BordereauEstimatifDto;
 import com.tsix.immocrm.entities.prj.PrjMarket;
 import com.tsix.immocrm.services.achat.EtatsProposesOmran;
 import com.tsix.immocrm.utils.TierNomFormatter;
@@ -30,6 +32,15 @@ public class LectureImpressionLot {
                 p == null || p.getCfgCompany() == null ? null : p.getCfgCompany().getDescription(),
                 p == null ? null : p.getDescription(), TierNomFormatter.nom(m.getCfgSupplier()),
                 () -> donnees.comparatif(id), () -> donnees.paiements(id, null),
-                () -> new FicheLot(lots.lot(id), lots.suivi(id), donnees.historique(id)));
+                () -> new FicheLot(lots.lot(id), lots.suivi(id), donnees.historique(id)), estimatif -> bordereau(id, estimatif));
+    }
+
+    private BordereauImprime bordereau(UUID id, boolean estimatif) {
+        if (estimatif) {
+            BordereauEstimatifDto b = lots.bordereauEstimatif(id);
+            return BordereauImprime.de(b.groupes(), b.lignes(), b.totaux());
+        }
+        BordereauDto b = lots.bordereau(id);
+        return BordereauImprime.de(b.groupes(), b.lignes(), b.totaux());
     }
 }
