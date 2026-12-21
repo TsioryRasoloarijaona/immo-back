@@ -141,8 +141,9 @@ class BordereauExcelExportTest {
 
     // ------------------------------------------------------------------ D2 / D3 : colonnes OMRAN
 
+    // Remise = 0 depuis FEATURE-ld3-petits-ecarts.md R2 (était vide).
     @Test
-    void d2_d3_export_entetesOmran_tvaEnPourcentage_remiseVide() throws Exception {
+    void d2_d3_export_entetesOmran_tvaEnPourcentage_remiseZero() throws Exception {
         UUID lot = lot("D2");
         b.ligne(LIGNES_DEFINITIF, new Ligne(lot, null, 1, "A1", "2", "100", categorie, false));
 
@@ -156,7 +157,7 @@ class BordereauExcelExportTest {
             s.assertThat(feuille.isEmpty() ? List.of() : feuille.get(0)).isEqualTo(ENTETES);
             s.assertThat(a1).hasSizeGreaterThan(COL_REMISE);
             s.assertThat(a1.size() > COL_TVA ? a1.get(COL_TVA) : null).isEqualTo("20");
-            s.assertThat(a1.size() > COL_REMISE ? a1.get(COL_REMISE) : null).isEmpty();
+            s.assertThat(a1.size() > COL_REMISE ? a1.get(COL_REMISE) : null).isEqualTo("0");
         });
     }
 
