@@ -11,6 +11,8 @@ import org.openpdf.text.Rectangle;
 import org.openpdf.text.pdf.PdfPTable;
 import org.springframework.stereotype.Component;
 
+import com.tsix.immocrm.domain.projet.MontantsLot;
+
 import java.math.BigDecimal;
 import java.time.Clock;
 import java.util.ArrayList;
@@ -61,7 +63,7 @@ public class LotPdfRenderer {
         UnaryOperator<BigDecimal> prix = montant -> avecPrix ? montant : null;
         List<List<String>> lignes = new ArrayList<>(b.rangs().stream().map(r -> List.of(
                 "  ".repeat(r.niveau()) + texte(r.code()), texte(r.designation()), texte(r.unite()),
-                texte(r.quantite(), TypeExport.NOMBRE), texte(prix.apply(r.prixUnitaireHT())),
+                texte(r.quantite(), TypeExport.NOMBRE), texte(prix.apply(r.prixUnitaireHT() == null ? null : MontantsLot.arrondi(r.prixUnitaireHT()))),
                 texte(prix.apply(r.totalHT())), texte(r.tauxTVA(), TypeExport.NOMBRE))).toList());
         TotauxBordereauDto t = b.totaux();
         lignes.add(pied("Total HT", prix.apply(t.totalHT())));

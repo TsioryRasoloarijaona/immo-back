@@ -17,7 +17,7 @@ import java.util.stream.Collectors;
 
 /**
  * Bordereau imprimé (FEATURE-imp6-impression-lots.md IMP-6c) : lignes et chapitres du DTO en arbre, mêlés par ordre puis
- * code à chaque niveau ; Total HT d'un chapitre = Σ des lignes de ses descendants, seul calcul de ce total.
+ * code à chaque niveau ; Total HT d'un chapitre = Σ des qté × PU bruts de ses lignes descendantes, arrondie une fois.
  */
 public record BordereauImprime(List<Rang> rangs, TotauxBordereauDto totaux) {
 
@@ -54,7 +54,9 @@ public record BordereauImprime(List<Rang> rangs, TotauxBordereauDto totaux) {
             if (l != null) {
                 rangs.add(new Rang(niveau, false, l.code(), l.designation(), l.unite(), l.quantite(), l.prixUnitaireHT(),
                         l.totalHT(), l.tauxTVA()));
-                somme = somme.add(MontantsLot.arrondi(l.totalHT()));
+                if (l.quantite() != null && l.prixUnitaireHT() != null) {
+                    somme = somme.add(l.quantite().multiply(l.prixUnitaireHT()));
+                }
             } else {
                 GroupeBordereauDto g = n.groupe();
                 int position = rangs.size();
