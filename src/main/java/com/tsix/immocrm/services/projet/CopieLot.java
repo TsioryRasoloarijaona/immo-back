@@ -99,14 +99,16 @@ public class CopieLot {
         groupes.forEach(g -> cles.put(g.getId(), UUID.randomUUID()));
         groupes.forEach(g -> em.persist(groupe(g, cles, copie)));
         lignes.forEach(l -> em.persist(ligne(l, cles, copie)));
+        // Clone ne pose CopyOrigin que hors multi-fournisseur : sans lui, ni RG ni points (CopyChildren l.2845).
         if (!multi) {
             em.createQuery("FROM PrjMarketWarrantyLine WHERE prjMarketId = :lot", PrjMarketWarrantyLine.class)
                     .setParameter("lot", id).getResultList().forEach(g -> em.persist(garantie(g, copie)));
+            em.flush();
+            for (TablePoints t : TablePoints.values()) {
+                em.createNativeQuery(t.copier).setParameter("copie", copie).setParameter("lot", id).executeUpdate();
+            }
         }
         em.flush();
-        for (TablePoints t : TablePoints.values()) {
-            em.createNativeQuery(t.copier).setParameter("copie", copie).setParameter("lot", id).executeUpdate();
-        }
         previsions.recalculer(copie);
         return lots.lot(copie);
     }
