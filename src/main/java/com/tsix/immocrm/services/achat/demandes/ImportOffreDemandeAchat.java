@@ -17,7 +17,7 @@ import java.util.UUID;
 import java.util.stream.Collectors;
 
 import static com.tsix.immocrm.services.projet.ColonnesBordereauExcel.CODE;
-import static com.tsix.immocrm.services.projet.ColonnesBordereauExcel.FODEC;
+import static com.tsix.immocrm.services.projet.ColonnesBordereauExcel.fodec;
 import static com.tsix.immocrm.services.projet.ColonnesBordereauExcel.PU_HT;
 import static com.tsix.immocrm.services.projet.ColonnesBordereauExcel.REMISE;
 import static com.tsix.immocrm.services.projet.ColonnesBordereauExcel.UNITE;
@@ -65,7 +65,7 @@ final class ImportOffreDemandeAchat {
 
     private static Prix prix(LigneLue l, List<BuyDocumentLine> cibles) {
         BuyDocumentLine actuelle = cibles.getFirst();
-        Prix p = new Prix(cibles, nombre(l, PU_HT), pourcentage(nombre(l, REMISE)), pourcentage(nombre(l, FODEC)));
+        Prix p = new Prix(cibles, nombre(l, PU_HT), pourcentage(nombre(l, REMISE)), pourcentage(fodec(l)));
         OffresDemandeAchat.verifierPrix(ou(p.pu(), actuelle.getUnitPriceHT()), ou(p.remise(), actuelle.getDiscountRatio()));
         return p;
     }

@@ -60,4 +60,14 @@ public final class ColonnesBordereauExcel {
         }
         throw new InvalidRequestException("Ligne %d : %s doit être un nombre".formatted(l.numero(), colonne));
     }
+
+    /** FODEC lu en pourcentage, borné à [0 ; 100] (FEATURE-ld2-bordereau-fodec.md R3) ; null si la cellule est vide. */
+    public static BigDecimal fodec(LigneLue l) {
+        BigDecimal fodec = nombre(l, FODEC);
+        if (fodec != null && (fodec.signum() < 0 || fodec.compareTo(BigDecimal.valueOf(100)) > 0)) {
+            throw new InvalidRequestException("Ligne %d (code %s) : le FODEC doit être compris entre 0 et 100"
+                    .formatted(l.numero(), lireCode(l, CODE)));
+        }
+        return fodec;
+    }
 }

@@ -98,8 +98,9 @@ public class LotsProjetService {
     private static final String STATUT_M = " and (:tousStatuts = true or m.strStatus.id in :statuts)";
 
     // Lignes de stock exclues ; un lot sans ligne retenue n'est pas dans le résultat → repli sur le forfait.
-    private static final String SOMMES = "select l.prjMarketId, sum(l.quantity * l.unitPriceHT),"
-            + " sum(l.quantity * l.unitPriceHT * l.vatRatio), sum(l.quantity * l.unitPriceTTC), count(l)";
+    // TTC = HT + TVA, calculé dans sommes() (le PU TTC stocké peut ignorer le FODEC).
+    private static final String SOMMES = "select l.prjMarketId, sum(" + MontantsLot.TOTAL_HT_LIGNE_JPQL + "),"
+            + " sum(" + MontantsLot.TOTAL_HT_LIGNE_JPQL + " * l.vatRatio)";
     private static final String OU_LOTS = " l where l.prjMarketId in :lots and (l.isStock is null or l.isStock = false)"
             + " group by l.prjMarketId";
     private static final String SOMMES_BORDEREAU = SOMMES + " from PrjMarketLine" + OU_LOTS;
@@ -464,7 +465,7 @@ public class LotsProjetService {
     private static LigneBordereauDto ligneBordereau(LigneBordereauOmran l, String groupe, boolean decomptee) {
         return new LigneBordereauDto(l.getId(), l.getSorting(), groupe, l.getCode(), l.getDescription(), l.getUnity(),
                 l.getQuantity(), l.getUnitPriceHT(), MontantsLot.pourcentage(l.getVatRatio()),
-                MontantsLot.applique(l.getQuantity(), l.getUnitPriceHT()),
+                MontantsLot.arrondi(MontantsLot.totalHtLigne(l.getQuantity(), l.getUnitPriceHT(), l.getFodecRatio())),
                 MontantsLot.applique(l.getQuantity(), l.getUnitPriceTTC()), l.getPrjMarketLineGroupingId(),
                 l.getWeightingRatio(), MontantsLot.pourcentage(l.getFodecRatio()), l.getStlCategoryId(), l.getNotes(),
                 decomptee);
@@ -475,9 +476,14 @@ public class LotsProjetService {
         Map<UUID, Trio> parLot = new HashMap<>();
         if (!ids.isEmpty()) {
             em.createQuery(jpql, Object[].class).setParameter("lots", ids).getResultList()
-                    .forEach(r -> parLot.put((UUID) r[0], new Trio((BigDecimal) r[1], (BigDecimal) r[2], (BigDecimal) r[3], true)));
+                    .forEach(r -> parLot.put((UUID) r[0], trio((BigDecimal) r[1], (BigDecimal) r[2])));
         }
         return parLot;
+    }
+
+    private static Trio trio(BigDecimal ht, BigDecimal tva) {
+        BigDecimal t = Objects.requireNonNullElse(tva, BigDecimal.ZERO);
+        return new Trio(ht, t, Objects.requireNonNullElse(ht, BigDecimal.ZERO).add(t), true);
     }
 
     private Map<UUID, Cumuls> cumuls(Collection<UUID> ids) {

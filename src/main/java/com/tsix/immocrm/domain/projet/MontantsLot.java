@@ -13,6 +13,9 @@ public final class MontantsLot {
 
     private static final BigDecimal CENT = BigDecimal.valueOf(100);
 
+    /** {@link #totalHtLigne} en JPQL sur l'alias {@code l}, pour les Σ par lot : les deux doivent rester identiques. */
+    public static final String TOTAL_HT_LIGNE_JPQL = "l.quantity * l.unitPriceHT * (1 + coalesce(l.fodecRatio, 0))";
+
     private MontantsLot() {
     }
 
@@ -55,6 +58,11 @@ public final class MontantsLot {
     public static BigDecimal prixTTC(BigDecimal prixHT, BigDecimal fodecRatio, BigDecimal tvaRatio) {
         return z(prixHT).multiply(BigDecimal.ONE.add(z(fodecRatio))).multiply(BigDecimal.ONE.add(z(tvaRatio)))
                 .setScale(6, RoundingMode.HALF_UP);
+    }
+
+    /** Total HT brut d'une ligne de bordereau = qté × PU HT × (1 + FODEC), ratio ; null vaut 0 (FEATURE-ld2-bordereau-fodec.md R1). */
+    public static BigDecimal totalHtLigne(BigDecimal quantite, BigDecimal prixHT, BigDecimal fodecRatio) {
+        return z(quantite).multiply(z(prixHT)).multiply(BigDecimal.ONE.add(z(fodecRatio)));
     }
 
     /**

@@ -21,9 +21,9 @@ public record BordereauDto(
 
     @Schema(description = "Totaux du bordereau ; égaux au marché du lot quand il a des lignes.")
     public record TotauxBordereauDto(
-            @Schema(description = "Σ quantité × prix unitaire HT.") BigDecimal totalHT,
-            @Schema(description = "Σ quantité × prix unitaire HT × taux de TVA.") BigDecimal totalTVA,
-            @Schema(description = "Σ quantité × prix unitaire TTC.") BigDecimal totalTTC,
+            @Schema(description = "Σ des totaux HT de ligne (quantité × PU HT × (1 + FODEC)).") BigDecimal totalHT,
+            @Schema(description = "Σ total HT de ligne × taux de TVA.") BigDecimal totalTVA,
+            @Schema(description = "Total HT + total TVA.") BigDecimal totalTTC,
             @Schema(description = "Nombre de lignes.") long nbLignes
     ) {
     }

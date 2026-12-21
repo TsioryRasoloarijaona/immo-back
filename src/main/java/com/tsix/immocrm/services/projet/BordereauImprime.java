@@ -11,13 +11,11 @@ import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.Set;
 import java.util.UUID;
-import java.util.stream.Collectors;
 
 /**
  * Bordereau imprimé (FEATURE-imp6-impression-lots.md IMP-6c) : lignes et chapitres du DTO en arbre, mêlés par ordre puis
- * code à chaque niveau ; Total HT d'un chapitre = Σ des qté × PU bruts de ses lignes descendantes, arrondie une fois.
+ * code à chaque niveau ; Total HT d'un chapitre = Σ des totaux HT bruts ({@link MontantsLot#totalHtLigne}) de ses lignes descendantes, arrondie une fois.
  */
 public record BordereauImprime(List<Rang> rangs, TotauxBordereauDto totaux) {
 
@@ -34,16 +32,33 @@ public record BordereauImprime(List<Rang> rangs, TotauxBordereauDto totaux) {
             .thenComparing(Noeud::code, Comparator.nullsFirst(Comparator.naturalOrder()));
 
     static BordereauImprime de(List<GroupeBordereauDto> groupes, List<LigneBordereauDto> lignes, TotauxBordereauDto totaux) {
-        Set<UUID> connus = groupes.stream().map(GroupeBordereauDto::id).collect(Collectors.toSet());
-        // Clé null = racine ; un parent inconnu (groupe de stock exclu) ramène à la racine.
+        Map<UUID, UUID> parents = new HashMap<>();
+        groupes.forEach(g -> parents.put(g.id(), g.parentId()));
+        // Clé null = racine ; un parent inconnu (groupe de stock exclu) ou un cycle (R2 de FEATURE-ld2) ramène à la racine.
         Map<UUID, List<Noeud>> enfants = new HashMap<>();
-        groupes.forEach(g -> enfants.computeIfAbsent(connus.contains(g.parentId()) ? g.parentId() : null,
+        groupes.forEach(g -> enfants.computeIfAbsent(dansUnCycle(g.id(), parents) ? null : connu(g.parentId(), parents),
                 k -> new ArrayList<>()).add(new Noeud(g.ordre(), g.code(), g, null)));
-        lignes.forEach(l -> enfants.computeIfAbsent(connus.contains(l.groupeId()) ? l.groupeId() : null,
+        lignes.forEach(l -> enfants.computeIfAbsent(connu(l.groupeId(), parents),
                 k -> new ArrayList<>()).add(new Noeud(l.ordre(), l.code(), null, l)));
         List<Rang> rangs = new ArrayList<>();
         ajouter(null, 0, enfants, rangs);
         return new BordereauImprime(rangs, totaux);
+    }
+
+    private static UUID connu(UUID groupe, Map<UUID, UUID> parents) {
+        return parents.containsKey(groupe) ? groupe : null;
+    }
+
+    /** Vrai si la chaîne des parents de {@code id} revient à lui (parent de lui-même compris). */
+    private static boolean dansUnCycle(UUID id, Map<UUID, UUID> parents) {
+        UUID p = parents.get(id);
+        for (int i = 0; p != null && i < parents.size(); i++) {
+            if (p.equals(id)) {
+                return true;
+            }
+            p = parents.get(p);
+        }
+        return false;
     }
 
     /** Ajoute les enfants de {@code parent} (récursivement) et rend la somme non arrondie de leurs lignes. */
@@ -54,9 +69,7 @@ public record BordereauImprime(List<Rang> rangs, TotauxBordereauDto totaux) {
             if (l != null) {
                 rangs.add(new Rang(niveau, false, l.code(), l.designation(), l.unite(), l.quantite(), l.prixUnitaireHT(),
                         l.totalHT(), l.tauxTVA()));
-                if (l.quantite() != null && l.prixUnitaireHT() != null) {
-                    somme = somme.add(l.quantite().multiply(l.prixUnitaireHT()));
-                }
+                somme = somme.add(MontantsLot.totalHtLigne(l.quantite(), l.prixUnitaireHT(), MontantsLot.fraction(l.tauxFODEC())));
             } else {
                 GroupeBordereauDto g = n.groupe();
                 int position = rangs.size();
