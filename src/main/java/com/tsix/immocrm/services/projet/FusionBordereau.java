@@ -27,7 +27,6 @@ import java.util.function.Function;
 import static com.tsix.immocrm.services.projet.ColonnesBordereauExcel.CODE;
 import static com.tsix.immocrm.services.projet.ColonnesBordereauExcel.CODE_GROUPE;
 import static com.tsix.immocrm.services.projet.ColonnesBordereauExcel.DESCRIPTION;
-import static com.tsix.immocrm.services.projet.ColonnesBordereauExcel.FODEC;
 import static com.tsix.immocrm.services.projet.ColonnesBordereauExcel.NOTES;
 import static com.tsix.immocrm.services.projet.ColonnesBordereauExcel.ODT;
 import static com.tsix.immocrm.services.projet.ColonnesBordereauExcel.PU_HT;
@@ -122,7 +121,7 @@ final class FusionBordereau {
         LigneSaisieDto a = ids.isEmpty() ? nouvelleLigne(code) : lignes.get(ids.get(0));
         String parent = ou(lireCode(l, CODE_GROUPE), prefixe(code));
         BigDecimal tva = montant(l, TVA);
-        BigDecimal fodec = montant(l, FODEC);
+        BigDecimal fodec = Objects.requireNonNullElse(ColonnesBordereauExcel.fodec(l), BigDecimal.ZERO);
         BigDecimal pu = montant(l, PU_HT);
         if (pu.signum() == 0) {
             pu = horsTaxes(l, tva, fodec);

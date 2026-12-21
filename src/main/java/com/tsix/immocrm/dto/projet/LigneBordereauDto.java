@@ -16,7 +16,7 @@ public record LigneBordereauDto(
         @Schema(description = "Quantité.") BigDecimal quantite,
         @Schema(description = "Prix unitaire HT (16 décimales en base).") BigDecimal prixUnitaireHT,
         @Schema(description = "Taux de TVA en pourcentage (VatRatio × 100).", example = "20") BigDecimal tauxTVA,
-        @Schema(description = "Quantité × prix unitaire HT.") BigDecimal totalHT,
+        @Schema(description = "Quantité × prix unitaire HT × (1 + FODEC).") BigDecimal totalHT,
         @Schema(description = "Quantité × prix unitaire TTC.") BigDecimal totalTTC,
         @Schema(description = "Groupe de la ligne (PrjMarketLineGroupingId), null sans groupe.") UUID groupeId,
         @Schema(description = "Pondération (WeightingRatio) telle que stockée ; null si non saisie.") BigDecimal ponderation,
