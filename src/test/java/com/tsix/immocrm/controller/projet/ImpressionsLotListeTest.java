@@ -59,7 +59,13 @@ class ImpressionsLotListeTest {
     private static final Map<String, Object[]> RAPPORTS = Map.of(
             "PrjMarketFiche", new Object[] {"48746166-7A2D-4324-977C-9CE51D363EE0", 0},
             "PrjMarketWorkingOutComparaison", new Object[] {"1A654F23-4601-43A7-A1FC-DA045EB9DAC5", 1},
-            "PrjMarketBalanceSheet", new Object[] {"00CCC62A-D34B-4E3C-A303-EFC0EC8EB1FE", 200});
+            "PrjMarketBalanceSheet", new Object[] {"00CCC62A-D34B-4E3C-A303-EFC0EC8EB1FE", 200},
+            "PrjMarketPriceSchedule", new Object[] {"56C9813F-8E99-4424-8F54-68A1E00B3347", 210},
+            "PrjMarketPriceScheduleEmpty", new Object[] {"46DFAE95-CD30-4FA6-9FBB-D08F32099EEE", 220},
+            "PrjMarketPriceScheduleEstimation", new Object[] {"A95971C2-ECD0-4741-893B-BF2A6FD34CE2", 230},
+            "PrjMarketPriceScheduleEmptyEstimation", new Object[] {"86791A42-EECC-4660-9A91-FFE33B63BE75", 240});
+    private static final String[] SEPT = {FICHE, COMPARATIF, ETAT_PAIEMENTS, "bordereau", "bordereau-vierge",
+            "bordereau-estimatif", "bordereau-estimatif-vierge"};
 
     // Absentes de yesRemsTest et de la CI : créées dans la transaction du test (modèle ImpressionsDiaListeTest).
     private static final String TABLE_RAPPORTS = """
@@ -183,7 +189,7 @@ class ImpressionsLotListeTest {
         MockHttpServletResponse r = lister(complet, lot);
 
         assertThat(r.getStatus()).as(corps(r)).isEqualTo(200);
-        assertThat(codes(r)).containsExactly(FICHE, COMPARATIF, ETAT_PAIEMENTS);
+        assertThat(codes(r)).containsExactly(SEPT);
     }
 
     // Règles figées (visibilité par statut) : lot à un statut sans StrStatusReport → [] ; témoin : lot au statut lié.
@@ -195,7 +201,7 @@ class ImpressionsLotListeTest {
         MockHttpServletResponse r = lister(complet, lotNonLie);
 
         assertAll(
-                () -> assertThat(codes(temoin)).as(TEMOIN, corps(temoin)).containsExactly(FICHE, COMPARATIF, ETAT_PAIEMENTS),
+                () -> assertThat(codes(temoin)).as(TEMOIN, corps(temoin)).containsExactly(SEPT),
                 () -> assertThat(r.getStatus()).as(corps(r)).isEqualTo(200),
                 () -> assertThat(codes(r)).isEmpty());
     }
@@ -207,7 +213,7 @@ class ImpressionsLotListeTest {
         MockHttpServletResponse r = lister(sansImpression, lot);
 
         assertAll(
-                () -> assertThat(codes(temoin)).as(TEMOIN, corps(temoin)).containsExactly(FICHE, COMPARATIF, ETAT_PAIEMENTS),
+                () -> assertThat(codes(temoin)).as(TEMOIN, corps(temoin)).containsExactly(SEPT),
                 () -> assertThat(r.getStatus()).as(corps(r)).isEqualTo(200),
                 () -> assertThat(codes(r)).isEmpty());
     }
@@ -221,7 +227,7 @@ class ImpressionsLotListeTest {
         MockHttpServletResponse r = lister(complet, multi);
 
         assertAll(
-                () -> assertThat(codes(temoin)).as(TEMOIN, corps(temoin)).containsExactly(FICHE, COMPARATIF, ETAT_PAIEMENTS),
+                () -> assertThat(codes(temoin)).as(TEMOIN, corps(temoin)).containsExactly(SEPT),
                 () -> assertThat(r.getStatus()).as(corps(r)).isEqualTo(200),
                 () -> assertThat(codes(r)).isEmpty());
     }
