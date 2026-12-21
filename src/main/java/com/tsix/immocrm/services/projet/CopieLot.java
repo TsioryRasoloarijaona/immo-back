@@ -1,8 +1,12 @@
 package com.tsix.immocrm.services.projet;
 
 import com.tsix.immocrm.domain.projet.MontantsLot.Trio;
+import com.tsix.immocrm.dto.projet.CopierLotRequest;
 import com.tsix.immocrm.dto.projet.LotDetailDto;
 import com.tsix.immocrm.entities.AuditOmran;
+import com.tsix.immocrm.entities.cfg.CfgTier;
+import com.tsix.immocrm.entities.prj.PrjMarketType;
+import com.tsix.immocrm.entities.stl.StlCategory;
 import com.tsix.immocrm.entities.prj.GroupeBordereauOmran;
 import com.tsix.immocrm.entities.prj.LigneBordereauOmran;
 import com.tsix.immocrm.entities.prj.PrjMarket;
@@ -24,6 +28,8 @@ import java.time.LocalDateTime;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
+import java.util.Optional;
 import java.util.UUID;
 
 /** Copie d'un lot comme OMRAN {@code MarketMonitoring.Clone} (FEATURE-lot-fiche-parite.md E8, réponse du manager 3). */
@@ -59,8 +65,9 @@ public class CopieLot {
      * le définitif de la copie reste vide, la source n'est jamais modifiée. Lignes de stock hors périmètre (L3).
      */
     @Transactional
-    public LotDetailDto copier(UUID id) {
+    public LotDetailDto copier(UUID id, CopierLotRequest corps) {
         PrjMarket m = ecritures.copiable(id);
+        Saisie saisie = saisie(corps);
         boolean multi = Boolean.TRUE.equals(m.getIsMultiSupplier());
         List<? extends LigneBordereauOmran> lignes = multi ? List.of() : duLot(PrjMarketLine.class, id);
         boolean definitif = !lignes.isEmpty();
@@ -76,12 +83,15 @@ public class CopieLot {
         UUID copie = UUID.randomUUID();
         nouvelle(m, copie);
         m.setCode(ecritures.codeLibre());
-        m.setDescription(m.getDescription() + " (Copie)");
+        m.setDescription(Objects.requireNonNullElse(saisie.description(), m.getDescription() + " (Copie)"));
         m.setIsClosed(false);
         m.setStrStatus(ecritures.statutDeDepart(EcrituresLotService.genre(m)));
         if (!multi) {
             enTeteHorsMultiFournisseur(m, estimation);
         }
+        Optional.ofNullable(saisie.categorie()).ifPresent(m::setStlCategory);
+        Optional.ofNullable(saisie.type()).ifPresent(m::setPrjMarketType);
+        Optional.ofNullable(saisie.fournisseur()).ifPresent(m::setCfgSupplier);
         em.persist(m);
         transitions.historiser(m, TransitionsLot.CREATION, null, "");
 
@@ -99,6 +109,20 @@ public class CopieLot {
         }
         previsions.recalculer(copie);
         return lots.lot(copie);
+    }
+
+    private record Saisie(String description, StlCategory categorie, PrjMarketType type, CfgTier fournisseur) {
+    }
+
+    /** Corps validé en entier avant toute écriture (FEATURE-ld5-copie-lot-formulaire.md R3). */
+    private Saisie saisie(CopierLotRequest corps) {
+        if (corps == null) {
+            return new Saisie(null, null, null, null);
+        }
+        return new Saisie(corps.description() == null ? null : EcrituresLotService.description(corps.description()),
+                ecritures.facultatif(StlCategory.class, corps.categorieId(), "categorieId"),
+                ecritures.facultatif(PrjMarketType.class, corps.typeId(), "typeId"),
+                ecritures.facultatif(CfgTier.class, corps.fournisseurId(), "fournisseurId"));
     }
 
     /** {@code Clone} l.3135-3155 : fournisseur, dates d'appel d'offres et de marché, résiliation vidés ; estimation figée. */

@@ -9,6 +9,7 @@ import com.tsix.immocrm.dto.projet.BordereauDto;
 import com.tsix.immocrm.dto.projet.BordereauEstimatifDto;
 import com.tsix.immocrm.dto.projet.BordereauSaisieDto;
 import com.tsix.immocrm.services.projet.EcritureBordereauLot;
+import com.tsix.immocrm.dto.projet.CopierLotRequest;
 import com.tsix.immocrm.dto.projet.CreerLotRequest;
 import com.tsix.immocrm.dto.projet.PrevisionsLotDto;
 import com.tsix.immocrm.dto.projet.RemboursementsLotDto;
@@ -219,11 +220,14 @@ public class LotsProjetController {
     @PostMapping("/lots/{id}/copie")
     @Operation(summary = "Copier un lot : en-tête, lignes de bordereau et leurs groupes")
     @ApiResponse(responseCode = "201", description = "Copie créée ; en-tête Location = sa fiche.")
+    @ApiResponse(responseCode = "400", description = "Désignation vide ou trop longue, catégorie, type ou fournisseur inconnu ; rien n'est écrit.",
+            content = @Content)
     @ApiResponse(responseCode = "403", description = "Droit de création du genre du lot absent (aucun des deux : avant le 404).",
             content = @Content)
     @ApiResponse(responseCode = "404", description = LOT_INTROUVABLE, content = @Content)
-    public ResponseEntity<LotDetailDto> copier(@Parameter(description = ID_LOT) @PathVariable UUID id) {
-        LotDetailDto copieLot = this.copie.copier(id);
+    public ResponseEntity<LotDetailDto> copier(@Parameter(description = ID_LOT) @PathVariable UUID id,
+                                               @RequestBody(required = false) CopierLotRequest corps) {
+        LotDetailDto copieLot = this.copie.copier(id, corps);
         return ResponseEntity.created(ServletUriComponentsBuilder.fromCurrentContextPath().path("/api/projet/lots/{id}")
                 .buildAndExpand(copieLot.lot().id()).toUri()).body(copieLot);
     }
