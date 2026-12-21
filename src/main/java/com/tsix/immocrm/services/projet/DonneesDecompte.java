@@ -14,6 +14,7 @@ import java.math.BigDecimal;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.UUID;
 
 /**
@@ -141,6 +142,12 @@ public class DonneesDecompte {
         TypedQuery<BigDecimal> q = em.createQuery(avant == null ? colonne.jpql : colonne.jpqlAvant, BigDecimal.class)
                 .setParameter(LOT, lot).setParameter(EXCLU, exclu);
         return (avant == null ? q : q.setParameter(AVANT, avant)).getSingleResult();
+    }
+
+    /** Seul calcul d'un reste : max(0, montant du lot − {@link #somme}). */
+    public BigDecimal reste(BigDecimal montantLot, Colonne colonne, UUID lot, UUID exclu, Integer avant) {
+        return Objects.requireNonNullElse(montantLot, BigDecimal.ZERO).subtract(somme(colonne, lot, exclu, avant))
+                .max(BigDecimal.ZERO);
     }
 
     /** Reste du remboursement prorata : 0 si le projet ne gère pas son prorata sur ce lot ({@code W:1100-1147}). */
