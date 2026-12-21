@@ -219,11 +219,14 @@ public class DecomptesProjetService {
 
     private List<ExtraDecompteDto> extras(UUID decompte) {
         return donnees.enfants(PrjWorkingOutLineExtra.class, decompte).stream()
-                .map(e -> new ExtraDecompteDto(e.getId(), e.getDescription(), e.getUnity(), e.getQuantity(), e.getUnitPriceHT(),
-                        MontantsLot.pourcentage(e.getVatRatio()), MontantsLot.applique(e.getQuantity(), e.getUnitPriceHT()),
-                        MontantsLot.arrondi(new CalculDecompte.Ligne(e.getQuantity(), e.getUnitPriceHT(), e.getFodecRatio(),
-                                e.getVatRatio()).ttc()), e.getCode(), e.getNotes(),
-                        e.getStlCategoryId(), e.getPrjMarketLineId(), MontantsLot.pourcentage(e.getFodecRatio())))
+                .map(e -> {
+                    CalculDecompte.Ligne l = new CalculDecompte.Ligne(e.getQuantity(), e.getUnitPriceHT(), e.getFodecRatio(),
+                            e.getVatRatio());
+                    return new ExtraDecompteDto(e.getId(), e.getDescription(), e.getUnity(), e.getQuantity(), e.getUnitPriceHT(),
+                            MontantsLot.pourcentage(e.getVatRatio()), MontantsLot.arrondi(l.ht()), MontantsLot.arrondi(l.ttc()),
+                            e.getCode(), e.getNotes(), e.getStlCategoryId(), e.getPrjMarketLineId(),
+                            MontantsLot.pourcentage(e.getFodecRatio()));
+                })
                 .toList();
     }
 
@@ -310,5 +313,9 @@ public class DecomptesProjetService {
 
     private static BigDecimal z(BigDecimal v) {
         return v == null ? BigDecimal.ZERO : v;
+    }
+
+    DonneesDecompte donnees() {
+        return donnees;
     }
 }

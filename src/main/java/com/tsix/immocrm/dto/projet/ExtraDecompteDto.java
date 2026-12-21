@@ -13,7 +13,7 @@ public record ExtraDecompteDto(
         @Schema(description = "Quantité.") BigDecimal quantite,
         @Schema(description = "Prix unitaire HT.") BigDecimal prixUnitaireHT,
         @Schema(description = "Taux de TVA en pourcentage.") BigDecimal tauxTVA,
-        @Schema(description = "Quantité × prix unitaire HT.") BigDecimal montantHT,
+        @Schema(description = "PU HT × (1 + FODEC) × quantité, arrondi à 2 décimales (même calcul que montantTTC, avant TVA).") BigDecimal montantHT,
         @Schema(description = "PU HT × (1 + FODEC) × quantité × (1 + TVA), arrondi à 2 décimales (même calcul qu'ExtraAmount).") BigDecimal montantTTC,
         @Schema(description = "Code.") String code,
         @Schema(description = "Notes.") String notes,

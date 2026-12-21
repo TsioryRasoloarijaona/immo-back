@@ -239,7 +239,13 @@ public class FacturationDecompteService {
     /** R3 : retenues et taux recopiés du décompte ; RetainedAmount = Σ des retenues forfaitaires du décompte. */
     private Consumer<BuyDocument> retenues(PrjWorkingOut w) {
         BigDecimal retenu = z(em.createQuery(RETENUES, BigDecimal.class).setParameter("d", w.getId()).getSingleResult());
+        BigDecimal resteDEC = resteAssurance(w, w.getInsuranceDECAmount(), w.getPrjMarket().getInsuranceDECAmount(),
+                DonneesDecompte.Colonne.ASSURANCE_DEC);
+        BigDecimal resteTRC = resteAssurance(w, w.getInsuranceTRCAmount(), w.getPrjMarket().getInsuranceTRCAmount(),
+                DonneesDecompte.Colonne.ASSURANCE_TRC);
         return d -> {
+            d.setInsuranceDECRest(resteDEC);
+            d.setInsuranceTRCRest(resteTRC);
             d.setStockAmountToPay(z(w.getStockAmountToPay()));
             d.setStockAmountToPayHT(z(w.getStockAmountToPayHT()));
             d.setWorkingOutAdvanceAmount(z(w.getWorkingOutAdvanceAmount()));
@@ -258,6 +264,14 @@ public class FacturationDecompteService {
             d.setInsuranceDECRatio(z(w.getInsuranceDECRatio()));
             d.setInsuranceTRCRatio(z(w.getInsuranceTRCRatio()));
         };
+    }
+
+    // Σ sur tous les autres décomptes du lot, postérieurs compris (≠ reste du décompte) : voir FEATURE-ld1-decompte-retenues.md R1.
+    private BigDecimal resteAssurance(PrjWorkingOut w, BigDecimal montant, BigDecimal montantLot, DonneesDecompte.Colonne colonne) {
+        if (z(montant).signum() == 0) {
+            return BigDecimal.ZERO;
+        }
+        return lecture.donnees().reste(montantLot, colonne, w.getPrjMarket().getId(), w.getId(), null);
     }
 
     private static Ligne clone(BuyDocumentLine l) {

@@ -254,8 +254,8 @@ public class ActionsDecompteService {
         w.setInsuranceTRCRatio(lot.getInsuranceTRCRatio());
         w.setInsuranceDECAmountMax(lot.getInsuranceDECAmount());
         w.setInsuranceTRCAmountMax(lot.getInsuranceTRCAmount());
-        w.setInsuranceDECRest(reste(lot.getInsuranceDECAmount(), donnees.somme(DonneesDecompte.Colonne.ASSURANCE_DEC, lot.getId(), w.getId(), avant)));
-        w.setInsuranceTRCRest(reste(lot.getInsuranceTRCAmount(), donnees.somme(DonneesDecompte.Colonne.ASSURANCE_TRC, lot.getId(), w.getId(), avant)));
+        w.setInsuranceDECRest(donnees.reste(lot.getInsuranceDECAmount(), DonneesDecompte.Colonne.ASSURANCE_DEC, lot.getId(), w.getId(), avant));
+        w.setInsuranceTRCRest(donnees.reste(lot.getInsuranceTRCAmount(), DonneesDecompte.Colonne.ASSURANCE_TRC, lot.getId(), w.getId(), avant));
     }
 
     /** {@code W:1961-1963}, {@code 2010-2014} et {@code Utils.cs:GetAdvanceRestByMarket / GetWorkingOutAdvanceRestByMarket}. */
@@ -276,10 +276,6 @@ public class ActionsDecompteService {
             w.setFluctuationsOldHT(dernier.getFluctuationsHT());
             w.setFluctuationsHT(dernier.getFluctuationsHT());
         }
-    }
-
-    private static BigDecimal reste(BigDecimal montantLot, BigDecimal deja) {
-        return z(montantLot).subtract(deja).max(BigDecimal.ZERO);
     }
 
     /** Un indicateur « basé sur le montant » change, ou un montant saisi change sous cet indicateur : droit A_0152_22. */
