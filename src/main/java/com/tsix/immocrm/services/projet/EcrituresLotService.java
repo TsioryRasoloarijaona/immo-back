@@ -86,14 +86,11 @@ public class EcrituresLotService {
             exigerUnDroitDeCreation();
         }
         GenreLot g = genre.orElseThrow(() -> new InvalidRequestException("genre : obligatoire et parmi " + listeGenres()));
-        String description = obligatoire(StringUtils.hasText(r.description()) ? r.description().trim() : null, "description");
-        if (description.length() > DESCRIPTION_MAX) {
-            throw new InvalidRequestException("description : " + DESCRIPTION_MAX + " caractères au plus");
-        }
+        String description = description(r.description());
         UUID projetId = obligatoire(r.projetId(), "projetId");
         StlCategory categorie = existant(StlCategory.class, obligatoire(r.categorieId(), "categorieId"), "categorieId");
         PrjMarketType type = existant(PrjMarketType.class, obligatoire(r.typeId(), "typeId"), "typeId");
-        CfgTier fournisseur = r.fournisseurId() == null ? null : existant(CfgTier.class, r.fournisseurId(), "fournisseurId");
+        CfgTier fournisseur = facultatif(CfgTier.class, r.fournisseurId(), "fournisseurId");
         if (r.deviseId() != null) {
             existant(StlCurrency.class, r.deviseId(), "deviseId");
         }
@@ -197,6 +194,20 @@ public class EcrituresLotService {
                 .setParameter("e", g.entite()).setParameter("t", TYPE_STATUT_NOUVEAU).setMaxResults(1)
                 .getResultStream().findFirst()
                 .orElseThrow(() -> new ConflictException("Aucun statut « Nouveau » paramétré pour ce genre de lot."));
+    }
+
+    /** Désignation saisie, rognée : 400 si vide ou trop longue. */
+    static String description(String saisie) {
+        String description = obligatoire(StringUtils.hasText(saisie) ? saisie.trim() : null, "description");
+        if (description.length() > DESCRIPTION_MAX) {
+            throw new InvalidRequestException("description : " + DESCRIPTION_MAX + " caractères au plus");
+        }
+        return description;
+    }
+
+    /** Référence facultative : null si absente, 400 si inconnue. */
+    <T> T facultatif(Class<T> classe, UUID id, String champ) {
+        return id == null ? null : existant(classe, id, champ);
     }
 
     private <T> T existant(Class<T> classe, UUID id, String champ) {
