@@ -301,11 +301,15 @@ public final class CalculLot {
                 .subtract(nrrTravauxSup()).add(s(DEC_REMB_PRORATA)).subtract(s(RETENUES_FORFAIT)).subtract(regle());
     }
 
-    /** {@code WarrantyAmount} (R.G. prévue) : avenants + taux × (marché d'origine, dépassements et extras facturés). */
+    /** {@code WarrantyAmount} (R.G. prévue). */
     public BigDecimal retenueGarantiePrevue() {
-        BigDecimal taux = t.garantie();
-        return s(AV_RG).add(taux.multiply(marche.ttc())).add(taux.multiply(depassementsFactures.ttc()))
-                .add(d.retenueSurSupplementaires() ? taux.multiply(supplementairesFactures.ttc()) : ZERO);
+        return prevueSurFactures(AV_RG, t.garantie());
+    }
+
+    /** Avenants + taux × (marché d'origine, dépassements et extras facturés) ; {@code Insurance*AmountEstimated} aussi. */
+    private BigDecimal prevueSurFactures(Somme avenantsRetenue, BigDecimal taux) {
+        BigDecimal extras = d.retenueSurSupplementaires() ? supplementairesFactures.ttc() : ZERO;
+        return s(avenantsRetenue).add(taux.multiply(marche.ttc().add(depassementsFactures.ttc()).add(extras)));
     }
 
     /** {@code EstimatedAmountToPayManual} : forfait − non remboursables + prorata du projet (gestionnaire), × CancelRatio. */
@@ -342,9 +346,13 @@ public final class CalculLot {
     /** {@code montant} nul = compte prorata (sans quote-part) ; {@code sommes} = avenants, décomptes, factures d'avenant, factures. */
     private BlocRetenueDto blocRetenue(BigDecimal ratio, BigDecimal montant, Somme[] sommes) {
         BigDecimal saisi = montant == null ? ZERO : montant;
+        BigDecimal estimee = null;
+        if (montant != null) {
+            estimee = arrondi(saisi.signum() == 0 ? prevueSurFactures(sommes[0], ratio) : saisi);
+        }
         return new BlocRetenueDto(pourcentage(ratio), montant == null ? null : arrondi(montant),
                 arrondi(assurance(saisi, ratio, t.forfaitTTC())), arrondi(assurance(saisi, ratio, est.ttc())),
-                arrondi(assurance(saisi, ratio, marcheAjuste.ttc())),
+                estimee, arrondi(assurance(saisi, ratio, marcheAjuste.ttc())),
                 new PartRetenueDto(arrondi(s(sommes[0])), arrondi(s(sommes[1]))),
                 new PartRetenueDto(arrondi(s(sommes[2])), arrondi(s(sommes[3]))));
     }
