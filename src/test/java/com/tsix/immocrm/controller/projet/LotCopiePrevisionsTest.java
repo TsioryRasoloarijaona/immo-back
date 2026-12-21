@@ -28,6 +28,7 @@ import java.util.concurrent.ThreadLocalRandom;
 import static com.tsix.immocrm.controller.projet.LotsPariteSupport.nombre;
 import static com.tsix.immocrm.fixtures.FixtureDossierVente.connecte;
 import static com.tsix.immocrm.fixtures.FixtureLotsParite.ENTREPRENEURS;
+import static com.tsix.immocrm.fixtures.FixtureLotsParite.FOURNISSEURS;
 import static com.tsix.immocrm.fixtures.FixturePatrimoine.guid;
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -74,19 +75,21 @@ class LotCopiePrevisionsTest {
 
     private LotFicheSupport appels;
     private UUID lot;
+    private UUID projet;
+    private String jeton;
     private RequestPostProcessor admin;
 
     @BeforeEach
     void setUp() {
         appels = new LotFicheSupport(mockMvc);
-        String jeton = FixtureProjetLots.jeton();
+        jeton = FixtureProjetLots.jeton();
         maj(tablePoints(PREVISION));
         maj(tablePoints(PREVISION_UTILISATEUR));
         maj(TABLE_GARANTIE);
         parite.genresDeLot();
         parite.statutsDepart(jeton);
         parite.sequenceMarche(ThreadLocalRandom.current().nextInt(50_000, 90_000));
-        UUID projet = parite.projet("CVP-" + jeton, parite.entiteJuridique("CVE-" + jeton));
+        projet = parite.projet("CVP-" + jeton, parite.entiteJuridique("CVE-" + jeton));
         UUID statut = parite.statut(ENTREPRENEURS, "CVS-" + jeton);
         lot = parite.lot(projet, "CVL-" + jeton, ENTREPRENEURS, statut);
         admin = connecte(parite.administrateur("lots.cpv." + jeton, projet), "Administrateur");
@@ -140,6 +143,20 @@ class LotCopiePrevisionsTest {
             s.assertThat(valeursPoints(points(PREVISION, lot))).as(PREVISION).isEqualTo(prevAvant);
             s.assertThat(valeursPoints(points(PREVISION_UTILISATEUR, lot))).as(PREVISION_UTILISATEUR).isEqualTo(utilAvant);
             s.assertThat(valeursGaranties(garanties(lot), true)).as(GARANTIE + " (date d'échéance comprise)").isEqualTo(garAvant);
+        });
+    }
+
+    // OMRAN Clone : CopyOrigin n'est posé que hors multi-fournisseur → points saisis non recopiés (ECARTS A6).
+    @Test
+    void r1_multiFournisseur_pointsSaisisNonRecopies() throws Exception {
+        lot = parite.lot(projet, "CVM-" + jeton, FOURNISSEURS, parite.statut(FOURNISSEURS, "CVMS-" + jeton));
+        point(PREVISION_UTILISATEUR, "1", JOUR_1, "0.5", "10000", "20000");
+
+        UUID copie = copier();
+
+        SoftAssertions.assertSoftly(s -> {
+            s.assertThat(points(PREVISION_UTILISATEUR, copie)).as(PREVISION_UTILISATEUR + " de la copie").isEmpty();
+            s.assertThat(points(PREVISION_UTILISATEUR, lot)).as(PREVISION_UTILISATEUR + " source").hasSize(1);
         });
     }
 
