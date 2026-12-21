@@ -210,10 +210,19 @@ public class ReglementPdfRenderer {
     }
 
     static PdfPTable tableau(List<String> entetes, List<List<String>> lignes) {
+        return tableau(entetes, lignes, entetes.size());
+    }
+
+    /** Colonnes d'indice ≥ {@code premiereADroite} (montants) alignées à droite. */
+    static PdfPTable tableau(List<String> entetes, List<List<String>> lignes, int premiereADroite) {
         PdfPTable table = cadre(entetes.size());
         table.setHeaderRows(1);
         entetes.forEach(t -> table.addCell(entete(t)));
-        lignes.forEach(l -> l.forEach(v -> table.addCell(nouvelleCellule(v, false, false))));
+        lignes.forEach(l -> {
+            for (int i = 0; i < l.size(); i++) {
+                table.addCell(nouvelleCellule(l.get(i), i >= premiereADroite, false));
+            }
+        });
         return table;
     }
 
