@@ -44,7 +44,7 @@ public class ExportBordereauLot {
     private static final List<ColonneFixe> COLONNES = List.of(ColonneFixe.de("odt", ODT, TypeExport.NOMBRE),
             ColonneFixe.texte("code", CODE), ColonneFixe.texte("description", DESCRIPTION), ColonneFixe.texte("unite", UNITE),
             ColonneFixe.de("quantite", QUANTITE, TypeExport.NOMBRE), ColonneFixe.de("prixUnitaireHT", PU_HT, TypeExport.NOMBRE),
-            ColonneFixe.de("tva", TVA, TypeExport.NOMBRE), ColonneFixe.texte("remise", REMISE),
+            ColonneFixe.de("tva", TVA, TypeExport.NOMBRE), ColonneFixe.de("remise", REMISE, TypeExport.NOMBRE),
             ColonneFixe.de("fodec", FODEC, TypeExport.NOMBRE), ColonneFixe.de("prixUnitaireTTC", PU_TTC, TypeExport.NOMBRE),
             ColonneFixe.texte("notes", NOTES), ColonneFixe.texte("codeGroupe", CODE_GROUPE));
 
@@ -56,9 +56,9 @@ public class ExportBordereauLot {
         this.tableur = tableur;
     }
 
-    /** Une rangée ; {@code remise} reste vide (aucune colonne en base). Publique : lue par réflexion par ExportTableur. */
+    /** Une rangée ; {@code remise} = 0 sur un article comme OMRAN (aucune colonne en base). Publique : lue par réflexion. */
     public record Rangee(Integer odt, String code, String description, String unite, BigDecimal quantite,
-                          BigDecimal prixUnitaireHT, BigDecimal tva, String remise, BigDecimal fodec, BigDecimal prixUnitaireTTC,
+                          BigDecimal prixUnitaireHT, BigDecimal tva, BigDecimal remise, BigDecimal fodec, BigDecimal prixUnitaireTTC,
                           String notes, String codeGroupe) {
     }
 
@@ -90,7 +90,7 @@ public class ExportBordereauLot {
         BigDecimal tva = Objects.requireNonNullElse(l.tauxTVA(), BigDecimal.ZERO);
         BigDecimal fodec = Objects.requireNonNullElse(l.tauxFODEC(), BigDecimal.ZERO);
         BigDecimal pu = Objects.requireNonNullElse(l.prixUnitaireHT(), BigDecimal.ZERO);
-        return new Rangee(l.ordre(), l.code(), l.designation(), l.unite(), l.quantite(), pu, tva, null, fodec,
+        return new Rangee(l.ordre(), l.code(), l.designation(), l.unite(), l.quantite(), pu, tva, BigDecimal.ZERO, fodec,
                 MontantsLot.prixTTC(pu, fodec.movePointLeft(2), tva.movePointLeft(2)), l.notes(), codeGroupe);
     }
 }

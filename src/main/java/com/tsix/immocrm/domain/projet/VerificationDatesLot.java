@@ -15,16 +15,14 @@ public final class VerificationDatesLot {
 
     /** Message du premier couple fautif (dans l'ordre de la chaîne), vide si la chaîne est croissante. */
     public static Optional<String> premiereErreur(List<DateNommee> chaine) {
-        DateNommee plusTardive = null;
-        for (DateNommee d : chaine) {
-            if (d.date() == null) {
-                continue;
-            }
-            if (plusTardive == null || d.date().isAfter(plusTardive.date())) {
-                plusTardive = d;
-            } else if (d.date().isBefore(plusTardive.date())) {
+        List<DateNommee> renseignees = chaine.stream().filter(d -> d.date() != null).toList();
+        for (int i = 0; i < renseignees.size(); i++) {
+            DateNommee d = renseignees.get(i);
+            Optional<DateNommee> plusTardive = renseignees.subList(0, i).stream()
+                    .filter(p -> p.date().isAfter(d.date())).findFirst();
+            if (plusTardive.isPresent()) {
                 return Optional.of("La date '%s' doit être supérieure ou égale à la date '%s'."
-                        .formatted(d.libelle(), plusTardive.libelle()));
+                        .formatted(d.libelle(), plusTardive.get().libelle()));
             }
         }
         return Optional.empty();

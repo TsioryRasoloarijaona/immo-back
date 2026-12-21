@@ -93,7 +93,7 @@ final class ComparaisonsDia {
             Function<Object, String> cellule = mode == Mode.SIMPLE ? DiaPdfRenderer::v : MiseEnPagePdf::texte;
             ajouter(doc, tableau(List.of("Fournisseur", "Offre", "Montant HT", "TVA", "Montant TTC"), colonnes.stream()
                     .map(c -> List.of(c.libelle(), cellule.apply(c.code()), cellule.apply(c.montants().ht()),
-                            texte(c.montants().tva()), cellule.apply(c.montants().ttc()))).toList()));
+                            texte(c.montants().tva()), cellule.apply(c.montants().ttc()))).toList(), 2));
             if (!lignes.isEmpty()) {
                 section(doc, "Bordereau");
                 ajouter(doc, croise(colonnes, lignes, mode));
@@ -149,7 +149,7 @@ final class ComparaisonsDia {
                 entetes.add("Ecart");
             }
         });
-        return tableau(entetes, lignes.stream().map(l -> rangee(l, colonnes, mode)).toList());
+        return tableau(entetes, lignes.stream().map(l -> rangee(l, colonnes, mode)).toList(), 3);
     }
 
     private static List<String> rangee(BuySelectionLine l, List<Colonne> colonnes, Mode mode) {
