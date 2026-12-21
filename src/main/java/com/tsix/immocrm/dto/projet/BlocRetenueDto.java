@@ -10,6 +10,8 @@ public record BlocRetenueDto(
         @Schema(description = "Quote-part saisie (montant d'assurance) ; null pour le compte prorata.") BigDecimal quotePart,
         @Schema(description = "Retenue sur l'Est. de base (quote-part si saisie, sinon taux × forfait TTC).") BigDecimal estBase,
         @Schema(description = "Retenue sur l'Est. confidentielle.") BigDecimal confidentielle,
+        @Schema(description = "Quote-part saisie, sinon avenants + taux × (marché, dépassements, extras facturés) ; null : prorata.")
+        BigDecimal assuranceEstimee,
         @Schema(description = "Retenue sur le marché ajusté.") BigDecimal marcheAjuste,
         @Schema(description = "Côté décomptes.") PartRetenueDto decompte,
         @Schema(description = "Côté factures.") PartRetenueDto facture

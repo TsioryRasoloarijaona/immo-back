@@ -181,8 +181,8 @@ final class FicheLotPdf {
                 List.of(EST_BASE_MODELE, enPourcent(fiche.lot().tauxAvance())),
                 List.of(CONFIDENTIELLE, texte(p.confidentielle())),
                 List.of(MARCHE_AJUSTE, texte(p.marcheAjuste()))));
-        assurance(doc, "Assurance décénale", r.assuranceDecennale());
-        assurance(doc, "Assurance TRC", r.assuranceTrc());
+        assurance(doc, "Assurance décénale", r.assuranceDecennale(), "");
+        assurance(doc, "Assurance TRC", r.assuranceTrc(), texte(r.assuranceTrc().estBase()));
         ColonneRetenueDto d = r.decompte();
         ColonneRetenueDto f = r.facture();
         ajouter(doc, chiffres(List.of("", DECOMPTE, FACTURE), List.of(
@@ -194,12 +194,13 @@ final class FicheLotPdf {
                 List.of(RETENUES, texte(d.retenues()), texte(f.retenues()))), 1));
     }
 
-    private static void assurance(Document doc, String titre, BlocRetenueDto b) {
+    /** {@code estBase} vide pour le bloc DEC : le modèle lie au bloc DEC une colonne absente de la vue, OMRAN y imprime une case vide. */
+    private static void assurance(Document doc, String titre, BlocRetenueDto b, String estBase) {
         blocRetenue(doc, titre, b, texte(b.decompte().avenant()), List.of(
                 List.of(TAUX_MODELE, enPourcent(b.taux())),
                 List.of("Cote-part", texte(b.quotePart())),
-                List.of(EST_BASE_MODELE, texte(b.estBase())),
-                List.of(CONFIDENTIELLE, texte(b.confidentielle())),
+                List.of(EST_BASE_MODELE, estBase),
+                List.of(CONFIDENTIELLE, texte(b.assuranceEstimee())),
                 List.of(MARCHE_AJUSTE, texte(b.marcheAjuste()))));
     }
 

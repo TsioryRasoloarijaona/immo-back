@@ -68,6 +68,7 @@ class ImpressionsLotFicheBlocsTest {
     private static final String AVENANT = ".avenant";
     private static final String TAUX = ".taux";
     private static final String CONFIDENTIELLE = ".confidentielle";
+    private static final String ASSURANCE_ESTIMEE = ".assuranceEstimee";
     private static final String MARCHE_AJUSTE = ".marcheAjuste";
     private static final String RETENUES = "retenues";
     private static final String FORFAITAIRE = "retenueForfaitaire";
@@ -220,8 +221,8 @@ class ImpressionsLotFicheBlocsTest {
         String texte = texteFiche();
 
         imprimes(texte, suivi, PRORATA + TAUX, PRORATA + CONFIDENTIELLE, PRORATA + MARCHE_AJUSTE,
-                DEC + TAUX, DEC + ".quotePart", DEC + ".estBase", DEC + CONFIDENTIELLE, DEC + MARCHE_AJUSTE,
-                TRC + TAUX, TRC + ".estBase", TRC + CONFIDENTIELLE, TRC + MARCHE_AJUSTE);
+                DEC + TAUX, DEC + ".quotePart", DEC + ASSURANCE_ESTIMEE, DEC + MARCHE_AJUSTE,
+                TRC + TAUX, TRC + ".estBase", TRC + ASSURANCE_ESTIMEE, TRC + MARCHE_AJUSTE);
         imprimes(texte, detail, "$.tauxAvance");
     }
 
