@@ -57,8 +57,9 @@ public class ControlesDecompteService {
         if (page < 0 || size < 1) {
             throw new InvalidRequestException("page doit être ≥ 0 et size ≥ 1");
         }
-        List<PrjWorkingOut> trouves = repo.findAll(
-                DecomptesProjetService.specification(filtres, perimetre.restreindre(filtres.projetIds())));
+        Set<UUID> projets = perimetre.restreindre(filtres.projetIds());
+        List<PrjWorkingOut> trouves = projets.isEmpty() ? List.of()
+                : repo.findAll(DecomptesProjetService.specification(filtres, projets));
         Set<UUID> ids = trouves.stream().map(PrjWorkingOut::getId).collect(Collectors.toSet());
         Set<UUID> lots = trouves.stream().map(w -> w.getPrjMarket().getId()).collect(Collectors.toSet());
         Predicate<AnomalieDto> garde = a -> (gravite == null || a.gravite() == gravite)

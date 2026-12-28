@@ -1,5 +1,6 @@
 package com.tsix.immocrm.domain.projet;
 
+import com.tsix.immocrm.domain.achat.SoldeDocumentAchat;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.ArrayList;
@@ -23,6 +24,8 @@ public final class ControleDecompte {
     private static final BigDecimal TOLERANCE_MONTANT = new BigDecimal("0.05");
     private static final BigDecimal TOLERANCE_QUANTITE = new BigDecimal("0.001");
     private static final BigDecimal TOLERANCE_RG = BigDecimal.ONE;
+    private static final BigDecimal TOLERANCE_PRIX = new BigDecimal("0.005");
+    private static final BigDecimal TOLERANCE_TAUX = new BigDecimal("0.00001");
     private static final BigDecimal TVA_USUELLE = new BigDecimal("0.2");
 
     private ControleDecompte() {
@@ -142,7 +145,7 @@ public final class ControleDecompte {
     static void montants(Decompte d, List<Anomalie> a) {
         for (Montant m : d.montants()) {
             if (depasse(z(m.enregistre()), z(m.attendu()), TOLERANCE_MONTANT)) {
-                a.add(valeur(Code.MONTANT, m.libelle() + " différent du recalcul", z(m.attendu()), z(m.enregistre())));
+                a.add(valeur(Code.MONTANT, "Écart avec le recalcul : " + m.libelle(), z(m.attendu()), z(m.enregistre())));
             }
         }
     }
@@ -204,7 +207,7 @@ public final class ControleDecompte {
         if (facturesPartagees.contains(f.id())) {
             a.add(simple(Code.FACTURE_DIFFERENTE, "Même facture rattachée à plusieurs décomptes"));
         }
-        if (z(f.regle()).compareTo(z(f.net()).add(TOLERANCE_MONTANT)) > 0) {
+        if (SoldeDocumentAchat.de(f.net(), f.regle()).tropRegle()) {
             a.add(valeur(Code.TROP_REGLE, "Facture réglée au-delà de son net", z(f.net()), z(f.regle())));
         }
         if (z(f.regularisation()).abs().compareTo(BigDecimal.ONE) > 0) {
@@ -214,14 +217,14 @@ public final class ControleDecompte {
 
     static void depassements(Lot lot, Decompte d, List<Anomalie> a) {
         for (Ligne l : d.lignes()) {
-            LigneBordereau lb = l.ligneBordereauId() == null ? null : lot.bordereau().get(l.ligneBordereauId());
+            LigneBordereau lb = duLot(lot, l);
             BigDecimal periode = z(l.quantite());
             if (lb == null || periode.signum() == 0 || z(lb.quantite()).signum() == 0) {
                 continue;
             }
             BigDecimal cumul = z(l.ancienne()).add(periode);
             BigDecimal exces = cumul.subtract(z(lb.quantite()));
-            if (exces.signum() > 0) {
+            if (exces.compareTo(TOLERANCE_QUANTITE) > 0) {
                 a.add(new Anomalie(Code.DEPASSEMENT_MARCHE, "Cumul exécuté au-delà de la quantité du marché", l.id(),
                         l.designation(), z(lb.quantite()), cumul, exces, periode.min(exces).multiply(z(l.prixHT()))));
             }
@@ -235,18 +238,25 @@ public final class ControleDecompte {
 
     static void prix(Lot lot, Decompte d, List<Anomalie> a) {
         for (Ligne l : d.lignes()) {
-            LigneBordereau lb = l.ligneBordereauId() == null ? null : lot.bordereau().get(l.ligneBordereauId());
+            LigneBordereau lb = duLot(lot, l);
             if (lb == null || z(l.quantite()).signum() == 0) {
                 continue;
             }
-            ecartPrix(a, l, "Prix unitaire HT différent du bordereau", lb.prixHT(), l.prixHT());
-            ecartPrix(a, l, "Taux de TVA différent du bordereau", lb.tva(), l.tva());
-            ecartPrix(a, l, "Taux FODEC différent du bordereau", lb.fodec(), l.fodec());
+            ecartPrix(a, l, "Prix unitaire HT différent du bordereau", lb.prixHT(), l.prixHT(), TOLERANCE_PRIX);
+            ecartPrix(a, l, "Taux de TVA différent du bordereau", lb.tva(), l.tva(), TOLERANCE_TAUX);
+            ecartPrix(a, l, "Taux FODEC différent du bordereau", lb.fodec(), l.fodec(), TOLERANCE_TAUX);
         }
     }
 
-    private static void ecartPrix(List<Anomalie> a, Ligne l, String libelle, BigDecimal bordereau, BigDecimal saisi) {
-        if (z(bordereau).compareTo(z(saisi)) != 0) {
+    /** Ligne de bordereau de la ligne, null si libre ou d'un autre lot (signalée par LIGNE_BORDEREAU seule). */
+    private static LigneBordereau duLot(Lot lot, Ligne l) {
+        LigneBordereau lb = l.ligneBordereauId() == null ? null : lot.bordereau().get(l.ligneBordereauId());
+        return lb != null && Objects.equals(lb.lotId(), lot.id()) ? lb : null;
+    }
+
+    private static void ecartPrix(List<Anomalie> a, Ligne l, String libelle, BigDecimal bordereau, BigDecimal saisi,
+                                  BigDecimal tolerance) {
+        if (depasse(z(saisi), z(bordereau), tolerance)) {
             a.add(ligne(Code.PRIX_DIFFERENT, libelle, l, z(bordereau), z(saisi)));
         }
     }
@@ -314,7 +324,9 @@ public final class ControleDecompte {
     }
 
     private static boolean meme(Extra x, Extra e) {
-        return Objects.equals(x.designation(), e.designation()) && z(x.quantite()).compareTo(z(e.quantite())) == 0
+        return e.designation() != null && !e.designation().isBlank() && x.designation() != null
+                && x.designation().strip().equalsIgnoreCase(e.designation().strip())
+                && z(x.quantite()).compareTo(z(e.quantite())) == 0
                 && z(x.prixHT()).compareTo(z(e.prixHT())) == 0;
     }
 

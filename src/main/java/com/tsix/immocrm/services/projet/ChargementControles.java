@@ -17,6 +17,7 @@ import com.tsix.immocrm.entities.prj.PrjWorkingOutLineExtra;
 import com.tsix.immocrm.entities.prj.PrjWorkingOutRetainedLine;
 import com.tsix.immocrm.entities.prj.PrjWorkingOutStockLine;
 import jakarta.persistence.EntityManager;
+import org.hibernate.jpa.HibernateHints;
 import org.springframework.stereotype.Component;
 
 import java.math.BigDecimal;
@@ -84,7 +85,7 @@ class ChargementControles {
 
     private Stream<Analyse> analyserPaquet(List<UUID> lots) {
         List<PrjWorkingOut> decomptes = em.createQuery(DECOMPTES, PrjWorkingOut.class).setParameter(LOTS, lots)
-                .getResultList();
+                .setHint(HibernateHints.HINT_READ_ONLY, true).getResultList();
         List<UUID> ids = decomptes.stream().map(PrjWorkingOut::getId).toList();
         Map<UUID, List<PrjWorkingOutLine>> lignes = enfants(PrjWorkingOutLine.class, "select e from PrjWorkingOutLine" + DU_LOT,
                 PrjWorkingOutLine::getPrjWorkingOutId, lots);
@@ -188,7 +189,8 @@ class ChargementControles {
     }
 
     private <T> Map<UUID, List<T>> enfants(Class<T> classe, String jpql, Function<T, UUID> parent, List<UUID> lots) {
-        return em.createQuery(jpql, classe).setParameter(LOTS, lots).getResultStream()
+        return em.createQuery(jpql, classe).setParameter(LOTS, lots).setHint(HibernateHints.HINT_READ_ONLY, true)
+                .getResultStream()
                 .collect(Collectors.groupingBy(parent));
     }
 
@@ -198,7 +200,7 @@ class ChargementControles {
         Map<UUID, ControleDecompte.LigneBordereau> r = new HashMap<>();
         for (List<UUID> p : paquets(ids)) {
             em.createQuery("select l from PrjMarketLine l where l.id in :ids", PrjMarketLine.class).setParameter(IDS, p)
-                    .getResultStream().forEach(l -> r.put(l.getId(), new ControleDecompte.LigneBordereau(l.getId(),
+                    .setHint(HibernateHints.HINT_READ_ONLY, true).getResultStream().forEach(l -> r.put(l.getId(), new ControleDecompte.LigneBordereau(l.getId(),
                             l.getPrjMarketId(), l.getQuantity(), l.getUnitPriceHT(), l.getVatRatio(), l.getFodecRatio())));
         }
         return r;
