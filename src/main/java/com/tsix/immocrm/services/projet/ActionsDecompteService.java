@@ -1,10 +1,7 @@
 package com.tsix.immocrm.services.projet;
 
 import com.tsix.immocrm.domain.projet.CalculDecompte;
-import com.tsix.immocrm.domain.projet.CalculDecompte.Assurance;
-import com.tsix.immocrm.domain.projet.CalculDecompte.Ligne;
 import com.tsix.immocrm.domain.projet.CalculDecompte.Resultat;
-import com.tsix.immocrm.domain.projet.CalculDecompte.Taux;
 import com.tsix.immocrm.dto.projet.CreerDecompteRequest;
 import com.tsix.immocrm.dto.projet.DecompteDetailDto;
 import com.tsix.immocrm.dto.projet.EnregistrerDecompteRequest;
@@ -31,7 +28,6 @@ import java.time.format.DateTimeFormatter;
 import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.Objects;
 import java.util.UUID;
 import java.util.function.Consumer;
 import java.util.function.Function;
@@ -394,8 +390,8 @@ public class ActionsDecompteService {
     private static boolean fixerQuantite(PrjMarket lot, PrjWorkingOutLine l, BigDecimal saisie, BigDecimal coefficient) {
         BigDecimal coef = coefficient == null ? BigDecimal.ONE : coefficient;
         BigDecimal ancienne = z(l.getQuantityOld());
-        BigDecimal quantite = Boolean.TRUE.equals(lot.getExecutedQuantityBasedInsert()) ? z(saisie).multiply(coef)
-                : z(saisie).add(ancienne).multiply(coef).subtract(ancienne);
+        BigDecimal quantite = CalculDecompte.quantitePeriode(Boolean.TRUE.equals(lot.getExecutedQuantityBasedInsert()),
+                saisie, ancienne, coef);
         boolean changee = differe(saisie, l.getQuantityOrigin()) || differe(coef, l.getCoefficient())
                 || differe(quantite, l.getQuantity());
         l.setQuantityOrigin(saisie);
@@ -406,26 +402,10 @@ public class ActionsDecompteService {
 
     private void calculerEtEcrire(PrjWorkingOut w) {
         UUID id = w.getId();
-        Resultat r = CalculDecompte.calculer(new CalculDecompte.Entree(
-                donnees.enfants(PrjWorkingOutLine.class, id).stream()
-                        .map(l -> new Ligne(l.getQuantity(), l.getUnitPriceHT(), l.getFodecRatio(), l.getVatRatio())).toList(),
-                donnees.enfants(PrjWorkingOutLineExtra.class, id).stream()
-                        .map(e -> new Ligne(e.getQuantity(), e.getUnitPriceHT(), e.getFodecRatio(), e.getVatRatio())).toList(),
-                donnees.enfants(PrjWorkingOutStockLine.class, id).stream()
-                        .map(s -> new Ligne(s.getQuantity(), s.getUnitPriceHT(), s.getFodecRatio(), s.getVatRatio())).toList(),
-                donnees.enfants(PrjWorkingOutRetainedLine.class, id).stream().map(PrjWorkingOutRetainedLine::getAmount)
-                        .filter(Objects::nonNull).reduce(BigDecimal.ZERO, BigDecimal::add),
-                donnees.precedents(w), donnees.pieces(w.getPrjMarket().getId(), DonneesDecompte.AVANCE_MARCHE, id),
-                new Taux(Boolean.TRUE.equals(w.getAdvanceBasedOnAmount()), w.getAdvanceRatio(), w.getAdvanceAmount()),
-                new Taux(Boolean.TRUE.equals(w.getWarrantyBasedOnAmount()), w.getWarrantyRatio(), w.getWarrantyAmount()),
-                new Taux(Boolean.TRUE.equals(w.getProrataBasedOnAmount()), w.getProportionRatio(), w.getProportionAmount()),
-                new Assurance(new Taux(Boolean.TRUE.equals(w.getDecBasedOnAmount()), w.getInsuranceDECRatio(),
-                        w.getInsuranceDECAmount()), w.getInsuranceDECAmountMax(), w.getInsuranceDECRest()),
-                new Assurance(new Taux(Boolean.TRUE.equals(w.getTrcBasedOnAmount()), w.getInsuranceTRCRatio(),
-                        w.getInsuranceTRCAmount()), w.getInsuranceTRCAmountMax(), w.getInsuranceTRCRest()),
-                w.getWorkingOutAdvanceAmount(), w.getProrataRefundAmount(), w.getStockPileRatio(), w.getStockAmountOld(),
-                w.getStockAmountOldHT(), w.getFluctuations(), w.getFluctuationsHT(), w.getFluctuationsOld(),
-                w.getFluctuationsOldHT()));
+        Resultat r = CalculDecompte.calculer(EntreeCalculDecompte.de(w, new EntreeCalculDecompte.Enfants(
+                        donnees.enfants(PrjWorkingOutLine.class, id), donnees.enfants(PrjWorkingOutLineExtra.class, id),
+                        donnees.enfants(PrjWorkingOutStockLine.class, id), donnees.enfants(PrjWorkingOutRetainedLine.class, id)),
+                donnees.precedents(w), donnees.pieces(w.getPrjMarket().getId(), DonneesDecompte.AVANCE_MARCHE, id)));
         ecrire(w, r);
         ecriture.modifier(w);
         previsions.recalculer(w.getPrjMarket().getId());

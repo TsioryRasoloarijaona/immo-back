@@ -64,6 +64,14 @@ public final class CalculDecompte {
                            BigDecimal netAPayer) {
     }
 
+    /** Quantité de la période d'une ligne ({@code WL} l.141-185) : saisie exécutée × coef, ou (saisie cumulée + ancienne) × coef − ancienne. */
+    public static BigDecimal quantitePeriode(boolean saisieExecutee, BigDecimal saisie, BigDecimal ancienne,
+                                             BigDecimal coefficient) {
+        BigDecimal coef = coefficient == null ? BigDecimal.ONE : coefficient;
+        BigDecimal anc = z(ancienne);
+        return saisieExecutee ? z(saisie).multiply(coef) : z(saisie).add(anc).multiply(coef).subtract(anc);
+    }
+
     public static Resultat calculer(Entree e) {
         BigDecimal ht = somme(e.lignes(), Ligne::ht);
         BigDecimal ttc = somme(e.lignes(), Ligne::ttc);
