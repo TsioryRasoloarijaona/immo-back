@@ -41,7 +41,20 @@ public class FixtureDecomptes {
 
     /** Compte habilité sur le projet, rôle propre (jamais Administrateur) portant exactement ces droits. */
     public RequestPostProcessor compte(UUID projet, String jeton, String... droits) {
-        String role = "Decomptes " + jeton + "-" + UUID.randomUUID().toString().substring(0, 6);
+        String role = role(jeton);
+        return FixtureDossierVente.connecte(creer(projet, jeton, role, droits), role);
+    }
+
+    /** Le même compte sans session : porteur d'une clé d'API. */
+    public AdmUser utilisateur(UUID projet, String jeton, String... droits) {
+        return creer(projet, jeton, role(jeton), droits);
+    }
+
+    private static String role(String jeton) {
+        return "Decomptes " + jeton + "-" + UUID.randomUUID().toString().substring(0, 6);
+    }
+
+    private AdmUser creer(UUID projet, String jeton, String role, String... droits) {
         AdmUser compte = vente.compte("prj.dr." + jeton, role);
         lots.habiliter(compte, projet);
         flush();
@@ -52,7 +65,7 @@ public class FixtureDecomptes {
             jdbc.update("INSERT INTO AdmRight (PKey, Code, Description, AdmRoleId) VALUES (?, ?, ?, ?)",
                     UUID.randomUUID().toString(), droit, droit, roleId);
         }
-        return FixtureDossierVente.connecte(compte, role);
+        return compte;
     }
 
     /** Ligne de bordereau ({@code PrjMarketLine}), FODEC 0, prix TTC = HT × (1 + TVA). */

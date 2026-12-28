@@ -48,7 +48,34 @@ public enum PorteeCleApi {
                     route(HttpMethod.GET, "/api/tranches/*/previsions-base"),
                     route(HttpMethod.GET, "/api/tranches/*/previsions-base/stock"),
                     route(HttpMethod.GET, "/api/tranches/*/pieces-jointes/**"),
-                    route(HttpMethod.GET, "/api/projets/*/pieces-jointes/**")));
+                    route(HttpMethod.GET, "/api/projets/*/pieces-jointes/**"))),
+
+    /** Connecteur MCP décomptes : lire et contrôler, avec le périmètre projet du compte (FEATURE-mcp-decomptes.md B). */
+    DECOMPTES_LIRE(List.of(
+            route(HttpMethod.GET, "/api/projet/decomptes"),
+            route(HttpMethod.GET, "/api/projet/decomptes/*"),
+            route(HttpMethod.GET, "/api/projet/decomptes/*/controles"),
+            route(HttpMethod.GET, "/api/projet/decomptes/*/impressions"),
+            route(HttpMethod.GET, "/api/projet/decomptes/*/impressions/*.pdf"),
+            route(HttpMethod.GET, "/api/projet/lots"),
+            route(HttpMethod.GET, "/api/projet/lots/*"),
+            route(HttpMethod.GET, "/api/projet/lots/*/bordereau"),
+            route(HttpMethod.GET, "/api/projet/lots/*/avances"),
+            route(HttpMethod.GET, "/api/projet/lots/*/avenants"),
+            route(HttpMethod.GET, "/api/projet/lots/*/avoirs"),
+            route(HttpMethod.GET, "/api/projet/lots/*/decomptes")),
+            List.of(route(HttpMethod.GET, "/api/projet/decomptes/export"),
+                    route(HttpMethod.GET, "/api/projet/lots/export"),
+                    route(HttpMethod.GET, "/api/projet/lots/totaux"))),
+
+    /** N'inclut pas la lecture ; supprimer, facturer et faire un avoir restent fermés à toute clé. */
+    DECOMPTES_ECRIRE(List.of(
+            route(HttpMethod.POST, "/api/projet/lots/*/decomptes"),
+            route(HttpMethod.PUT, "/api/projet/decomptes/*"),
+            route(HttpMethod.POST, "/api/projet/decomptes/*/simulation"),
+            route(HttpMethod.POST, "/api/projet/decomptes/*/recalcul"),
+            route(HttpMethod.POST, "/api/projet/decomptes/*/cumuls"),
+            route(HttpMethod.POST, "/api/projet/decomptes/*/dernier")), List.of());
 
     private static final AntPathMatcher MATCHER = new AntPathMatcher();
 
