@@ -9,7 +9,7 @@ import java.util.UUID;
 @Schema(description = "Anomalie relevée sur un décompte ; les champs sans objet pour ce code sont null.")
 public record AnomalieDto(
         @Schema(description = "Code du contrôle en défaut.") ControleDecompte.Code code,
-        @Schema(description = "ERREUR = incohérence prouvée ; A_VERIFIER = signalement à examiner.") ControleDecompte.Gravite gravite,
+        @Schema(description = "ERREUR = chiffre différent du recalcul ou des autres décomptes ; A_VERIFIER = signalement à examiner.") ControleDecompte.Gravite gravite,
         @Schema(description = "Explication en français, lisible sans connaître le schéma.") String libelle,
         @Schema(description = "Ligne ou travail supplémentaire concerné (PKey), null si l'anomalie porte sur le décompte.")
         UUID ligneId,

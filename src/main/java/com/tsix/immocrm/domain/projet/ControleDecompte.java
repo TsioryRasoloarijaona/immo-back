@@ -219,7 +219,7 @@ public final class ControleDecompte {
         for (Ligne l : d.lignes()) {
             LigneBordereau lb = duLot(lot, l);
             BigDecimal periode = z(l.quantite());
-            if (lb == null || periode.signum() == 0 || z(lb.quantite()).signum() == 0) {
+            if (lb == null || periode.signum() == 0) {
                 continue;
             }
             BigDecimal cumul = z(l.ancienne()).add(periode);
