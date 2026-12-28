@@ -245,7 +245,7 @@ public class DecomptesProjetService {
         }).toList();
     }
 
-    private static Specification<PrjWorkingOut> specification(FiltresDecomptes filtres, Collection<UUID> projets) {
+    static Specification<PrjWorkingOut> specification(FiltresDecomptes filtres, Collection<UUID> projets) {
         return (root, q, cb) -> filtre(root, cb, filtres, projets);
     }
 
