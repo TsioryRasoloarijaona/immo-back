@@ -24,7 +24,10 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-/** FEATURE-visibilite-omran.md R6 : aucune portée de clé d'API n'ouvre {@code /api/projet/**} ni {@code /api/achat/**}. */
+/**
+ * FEATURE-visibilite-omran.md R6 : aucune portée de clé d'API n'ouvre {@code /api/projet/**} ni {@code /api/achat/**},
+ * sauf les routes de lots et décomptes rouvertes par FEATURE-mcp-decomptes.md B ({@link DecomptesCleApiTest}).
+ */
 @SpringBootTest
 @AutoConfigureMockMvc
 @Transactional
@@ -36,8 +39,9 @@ class ProjetAchatCleApiTest {
     @Autowired private CleApiService cleApiService;
 
     @ParameterizedTest
-    @ValueSource(strings = {"/api/projet/lots", "/api/projet/decomptes", "/api/projet/referentiels",
-            "/api/projet/depenses", "/api/projet/depenses/reglements", "/api/achat/documents",
+    @ValueSource(strings = {"/api/projet/referentiels", "/api/projet/depenses", "/api/projet/depenses/reglements",
+            "/api/projet/config/statuts-lot", "/api/projet/tresorerie", "/api/projet/bilans", "/api/projet/reunions",
+            "/api/projet/travaux-chantier", "/api/projet/modifications", "/api/achat/documents",
             "/api/achat/documents/totaux", "/api/achat/fournisseurs/soldes", "/api/achat/referentiels"})
     void r6_cleAvecToutesLesPortees_403HorsPortee(String route) throws Exception {
         String jeton = FixtureProjetLots.jeton();
