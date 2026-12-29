@@ -14,6 +14,8 @@ import java.util.List;
 import java.util.Map;
 
 import static com.tsix.immocrm.controller.projet.AppelsProjet.DECOMPTES;
+import static com.tsix.immocrm.controller.projet.SocleControlesDecompte.CODES_ANOMALIES;
+import static com.tsix.immocrm.controller.projet.SocleControlesDecompte.CONTROLES;
 import static com.tsix.immocrm.fixtures.FixtureDecomptes.DROIT_MODIFIER;
 import static com.tsix.immocrm.fixtures.FixtureDecomptes.DROIT_RECALCULER;
 import static com.tsix.immocrm.fixtures.FixtureDossierVente.connecte;
@@ -24,6 +26,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 class SimulationActionsDecompteTest extends SocleSimulationDecompte {
 
     private static final String RECALCUL = "RECALCUL";
+    private static final String ANTERIEURE = "QUANTITE_ANTERIEURE";
     /** Ce que ces actions changent ; les identifiants des lignes rechargées sont tirés au sort. */
     private static final List<String> CHAMPS = List.of("netAPayer", "montantHT", "montantTTC", "tauxRetenueGarantie",
             "retenueGarantie", "dernier", "lignes[*].ligneMarcheId", "lignes[*].quantiteSaisie", "lignes[*].quantiteAnterieure",
@@ -63,6 +66,30 @@ class SimulationActionsDecompteTest extends SocleSimulationDecompte {
         for (String champ : CHAMPS) {
             assertThat(simulation.valeur("$.apres." + champ)).as(champ).isEqualTo(reelle.valeur("$." + champ));
         }
+        assertThat(simulation.ids(CODES_ANOMALIES)).isEqualTo(lire(CONTROLES).ids(CODES_ANOMALIES));
+    }
+
+    /** L'antérieur faux est signalé avant ; recharger les cumuls le corrige, et le décompte réel reste signalé. */
+    @Test
+    void anomaliesAvant_etatActuel_anomalies_etatDApres() throws Exception {
+        ecarterDuLot();
+
+        Reponse r = simulerAction("CUMULS", tousDroits());
+
+        assertThat(r.ids("$.anomaliesAvant[*].code")).contains(ANTERIEURE).isEqualTo(lire(CONTROLES).ids(CODES_ANOMALIES));
+        assertThat(r.ids(CODES_ANOMALIES)).doesNotContain(ANTERIEURE);
+    }
+
+    /** Quantité 0,3333333 arrondie à 6 décimales par la base : à 500 000 DH l'unité, l'écart dépasse la tolérance. */
+    @Test
+    void anomalies_luesApresArrondiDeLaBase_commeLesVraisControles() throws Exception {
+        validerSansRetour(() -> decomptes.poser("PrjWorkingOutLine", ligne2, "UnitPriceHT", BigDecimal.valueOf(500_000)));
+        String corps = "{\"lignes\":[{\"id\":\"" + ligne2 + "\",\"avancement\":43.333333}]}";
+
+        Reponse r = simuler(d2, corps, modificateur);
+        assertThat(enregistrer(d2, corps, modificateur).statut()).isEqualTo(200);
+
+        assertThat(r.ids(CODES_ANOMALIES)).contains("MONTANT").isEqualTo(lire(CONTROLES).ids(CODES_ANOMALIES));
     }
 
     /** Marché de 10, 4 antérieurs, 2 saisis : l'action porte la ligne aux 6 restants. */

@@ -39,14 +39,17 @@ public class SimulationDecompteService {
         // Avant tout le reste : aucune sortie, même par exception, ne peut plus valider.
         TransactionAspectSupport.currentTransactionStatus().setRollbackOnly();
         DecompteDetailDto avant = lecture.decompte(id);
+        List<AnomalieDto> anomaliesAvant = controles.controle(id).anomalies();
+        em.clear();
         DecompteDetailDto apres = switch (action) {
             case null -> actions.enregistrer(id, demande);
             case RECALCUL -> actions.recalculer(id);
             case CUMULS -> actions.rechargerCumuls(id);
             case DERNIER -> actions.definirDernier(id);
         };
+        // Les contrôles doivent relire les valeurs arrondies par la base, pas les entités encore en mémoire.
         em.flush();
-        List<AnomalieDto> anomalies = controles.controle(id).anomalies();
-        return new SimulationDecompteDto(avant, apres, anomalies);
+        em.clear();
+        return new SimulationDecompteDto(avant, apres, anomaliesAvant, controles.controle(id).anomalies());
     }
 }
