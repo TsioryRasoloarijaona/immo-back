@@ -1,10 +1,13 @@
 package com.tsix.immocrm.controller.projet;
 
+import com.tsix.immocrm.dto.projet.ActionDecompte;
 import com.tsix.immocrm.dto.projet.CreerDecompteRequest;
 import com.tsix.immocrm.dto.projet.DecompteDetailDto;
 import com.tsix.immocrm.dto.projet.EnregistrerDecompteRequest;
 import com.tsix.immocrm.dto.projet.LigneDecompteDto;
+import com.tsix.immocrm.dto.projet.SimulationDecompteDto;
 import com.tsix.immocrm.services.projet.ActionsDecompteService;
+import com.tsix.immocrm.services.projet.SimulationDecompteService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.media.Content;
@@ -37,11 +40,15 @@ public class ActionsDecompteController {
 
     private static final String ID_DECOMPTE = "Identifiant du décompte (PrjWorkingOut.PKey).";
     private static final String VERROU = "Décompte facturé ou qui n'est pas le dernier de son lot.";
+    private static final String SAISIE_REFUSEE =
+            "Date antérieure au précédent / à l'ordre de service, ou extra / retenue invalide.";
 
     private final ActionsDecompteService service;
+    private final SimulationDecompteService simulation;
 
-    public ActionsDecompteController(ActionsDecompteService service) {
+    public ActionsDecompteController(ActionsDecompteService service, SimulationDecompteService simulation) {
         this.service = service;
+        this.simulation = simulation;
     }
 
     @PostMapping("/lots/{lotId}/decomptes")
@@ -59,12 +66,24 @@ public class ActionsDecompteController {
     @PutMapping("/decomptes/{id}")
     @Operation(summary = "Enregistrer un décompte (saisie puis recalcul de toutes les colonnes)")
     @ApiResponse(responseCode = "200", description = "Fiche relue après écriture.")
-    @ApiResponse(responseCode = "400", description = "Date antérieure au précédent / à l'ordre de service, ou extra / retenue invalide.",
-            content = @Content)
+    @ApiResponse(responseCode = "400", description = SAISIE_REFUSEE, content = @Content)
     @ApiResponse(responseCode = "409", description = VERROU, content = @Content)
     public DecompteDetailDto enregistrer(@Parameter(description = ID_DECOMPTE) @PathVariable UUID id,
                                          @RequestBody EnregistrerDecompteRequest demande) {
         return service.enregistrer(id, demande);
+    }
+
+    @PostMapping("/decomptes/{id}/simulation")
+    @Operation(summary = "Simuler l'enregistrement ou une action d'un décompte (avant, après, anomalies)",
+            description = "Mêmes règles et mêmes refus que l'enregistrement ou l'action ; rien n'est écrit.")
+    @ApiResponse(responseCode = "200", description = "Aperçu calculé, décompte inchangé.")
+    @ApiResponse(responseCode = "400", description = SAISIE_REFUSEE, content = @Content)
+    @ApiResponse(responseCode = "409", description = VERROU, content = @Content)
+    public SimulationDecompteDto simuler(@Parameter(description = ID_DECOMPTE) @PathVariable UUID id,
+                                         @Parameter(description = "Action à simuler à la place de l'enregistrement ; le corps est alors ignoré.")
+                                         @RequestParam(required = false) ActionDecompte action,
+                                         @RequestBody EnregistrerDecompteRequest demande) {
+        return simulation.simuler(id, demande, action);
     }
 
     @PostMapping("/decomptes/{id}/dernier")

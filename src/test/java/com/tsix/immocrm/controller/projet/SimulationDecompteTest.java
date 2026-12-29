@@ -29,7 +29,8 @@ class SimulationDecompteTest extends SocleSimulationDecompte {
     private static final String QUANTITE_8 = "{\"lignes\":[{\"id\":\"{l}\",\"quantiteSaisie\":8}]}";
     private static final String RECHARGEES = "{\"lignes\":[{\"ligneMarcheId\":\"{m}\",\"quantiteSaisie\":3}]}";
     private static final String TAUX_RG_5 = "{\"tauxRetenueGarantie\":5}";
-    private static final String EXTRA_AJOUTE = "{\"extras\":[{\"id\":\"{x}\"},"
+    private static final String EXTRA_AJOUTE = "{\"extras\":[{\"id\":\"{x}\",\"designation\":\"Percement\","
+            + "\"quantite\":1,\"prixUnitaireHT\":100,\"tauxTVA\":20},"
             + "{\"designation\":\"Peinture\",\"quantite\":1,\"prixUnitaireHT\":100,\"tauxTVA\":20}]}";
     private static final String EXTRA_SUPPRIME = "{\"extras\":[]}";
     private static final String RETENUE_REMPLACEE = "{\"retenues\":[{\"libelle\":\"Retard\",\"montant\":50}]}";
@@ -120,6 +121,7 @@ class SimulationDecompteTest extends SocleSimulationDecompte {
         assertThat(r.nombre(NET_APRES)).isEqualByComparingTo("3240");
     }
 
+    /** RG cumulative : 5 % du cumul TTC 7200, moins 480 déjà retenus au décompte 1. */
     @Test
     void taux_retenueDeGarantieA5PourCent() throws Exception {
         Reponse r = simulation(TAUX_RG_5);
@@ -127,8 +129,8 @@ class SimulationDecompteTest extends SocleSimulationDecompte {
         assertThat(r.nombre("$.avant.tauxRetenueGarantie")).isEqualByComparingTo("10");
         assertThat(r.nombre(NET_AVANT)).isEqualByComparingTo("2160");
         assertThat(r.nombre("$.apres.tauxRetenueGarantie")).isEqualByComparingTo("5");
-        assertThat(r.nombre("$.apres.retenueGarantie")).isEqualByComparingTo("120");
-        assertThat(r.nombre(NET_APRES)).isEqualByComparingTo("2280");
+        assertThat(r.nombre("$.apres.retenueGarantie")).isEqualByComparingTo("-120");
+        assertThat(r.nombre(NET_APRES)).isEqualByComparingTo("2520");
     }
 
     @Test
