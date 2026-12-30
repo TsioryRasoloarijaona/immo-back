@@ -12,6 +12,7 @@ import com.tsix.immocrm.security.ApiKeyAuthenticationFilter;
 import com.tsix.immocrm.utils.LecturePdf;
 import com.jayway.jsonpath.JsonPath;
 import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
@@ -212,6 +213,30 @@ class DecomptesCleApiPerimetreTest {
         assertThat(JsonPath.<Integer>read(corps, "$." + compteur)).isEqualTo(attendu);
         assertThat(corps.toLowerCase(Locale.ROOT)).doesNotContain(b.projet().toString(), b.lot().toString(),
                 b.decompte().toString());
+    }
+
+    /** FEATURE-mcp-filtre-societe-fournisseur.md A : ni B, ni sa société, ni son fournisseur propre ; tous trois si habilité. */
+    @Test
+    void referentiels_seulementLePerimetre() throws Exception {
+        UUID societeA = achat.societe("SA-" + c.jeton());
+        UUID societeB = achat.societe("SB-" + c.jeton());
+        jdbc.update("UPDATE PrjProject SET CfgCompanyId = ? WHERE PKey = ?", societeA.toString(), a.projet().toString());
+        jdbc.update("UPDATE PrjProject SET CfgCompanyId = ? WHERE PKey = ?", societeB.toString(), b.projet().toString());
+        UUID fournisseurA = lots.fournisseur("FA-" + c.jeton());
+        UUID fournisseurB = lots.fournisseur("FB-" + c.jeton());
+        lots.lot(a.projet(), "LA-" + c.jeton(), fournisseurA);
+        lots.lot(b.projet(), "LB-" + c.jeton(), fournisseurB);
+        UUID tiersDuDecompteB = lots.fournisseur("TB-" + c.jeton());
+        UUID sansTitulaire = lots.lot(b.projet(), "LS-" + c.jeton(), null);
+        decomptes.poser("PrjWorkingOut", lots.decompte(sansTitulaire, "26/ITB-" + c.jeton(), 1, Map.of()),
+                "CfgTierId", tiersDuDecompteB.toString());
+        String[] deB = {b.projet().toString(), societeB.toString(), fournisseurB.toString(), tiersDuDecompteB.toString()};
+
+        assertThat(contenu(lire(a, "/referentiels")).toLowerCase(Locale.ROOT))
+                .contains(a.projet().toString(), societeA.toString(), fournisseurA.toString()).doesNotContain(deB);
+
+        lots.habiliter(compte, b.projet());
+        assertThat(contenu(lire(a, "/referentiels")).toLowerCase(Locale.ROOT)).contains(deB);
     }
 
     // ------------------------------------------------------------------ fuite de B dans une réponse sur A

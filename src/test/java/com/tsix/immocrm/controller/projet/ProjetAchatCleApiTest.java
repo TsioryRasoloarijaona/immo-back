@@ -39,7 +39,7 @@ class ProjetAchatCleApiTest {
     @Autowired private CleApiService cleApiService;
 
     @ParameterizedTest
-    @ValueSource(strings = {"/api/projet/referentiels", "/api/projet/depenses", "/api/projet/depenses/reglements",
+    @ValueSource(strings = {"/api/projet/config/referentiels", "/api/projet/depenses","/api/projet/depenses/reglements",
             "/api/projet/config/statuts-lot", "/api/projet/tresorerie", "/api/projet/bilans", "/api/projet/reunions",
             "/api/projet/travaux-chantier", "/api/projet/modifications", "/api/achat/documents",
             "/api/achat/documents/totaux", "/api/achat/fournisseurs/soldes", "/api/achat/referentiels"})
