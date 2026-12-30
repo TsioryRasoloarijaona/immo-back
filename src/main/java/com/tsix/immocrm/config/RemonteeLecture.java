@@ -46,7 +46,7 @@ public class RemonteeLecture {
      * la ligne entière est écartée (FIX-synchro-lignes-hors-perimetre.md).
      */
     static final Map<String, List<String>> COLONNES_HORS_PERIMETRE =
-            Map.of("StlSettlementLine", List.of("BuyDocumentId", "RntDocumentId", "StlDocumentId"));
+            Map.of("StlSettlementLine", List.of("RntDocumentId", "StlDocumentId"));
 
     private final JdbcTemplate versLecture;
     private final JdbcTemplate depuisEcriture;

@@ -2,18 +2,27 @@ package com.tsix.immocrm.config;
 
 import org.junit.jupiter.api.Test;
 
+import java.util.List;
+
 import static org.assertj.core.api.Assertions.assertThat;
 
-/**
- * Prédicat d'exclusion des lignes hors périmètre (achat/location). Logique pure, testable sans
- * base ni contexte Spring — {@link RemonteeLecture#predicatPerimetre} est statique.
- */
+/** Lignes écartées de la copie : logique pure, {@link RemonteeLecture#predicatPerimetre} est statique. */
 class RemonteePerimetreTest {
 
+    /** Un règlement d'achat ({@code BuyDocumentId}) est copié : {@code BuyDocument} l'est aussi. */
     @Test
-    void stlSettlementLine_exclutLesTroisFkHorsPerimetre() {
+    void stlSettlementLine_exclutLocationEtStlDocument_pasLAchat() {
         assertThat(RemonteeLecture.predicatPerimetre("StlSettlementLine"))
-                .isEqualTo("[BuyDocumentId] IS NULL AND [RntDocumentId] IS NULL AND [StlDocumentId] IS NULL");
+                .isEqualTo("[RntDocumentId] IS NULL AND [StlDocumentId] IS NULL");
+    }
+
+    /** Écarter une ligne dont le parent est copié la perd sans erreur (FIX-synchro-lignes-hors-perimetre.md). */
+    @Test
+    void aucuneExclusion_versUneTableCopiee() {
+        List<String> tablesParentes = RemonteeLecture.COLONNES_HORS_PERIMETRE.values().stream().flatMap(List::stream)
+                .map(colonne -> colonne.replaceFirst("Id$", "")).toList();
+
+        assertThat(tablesParentes).isNotEmpty().doesNotContainAnyElementsOf(CollecteurLignesEcrites.ORDRE_CLES_ETRANGERES);
     }
 
     @Test
