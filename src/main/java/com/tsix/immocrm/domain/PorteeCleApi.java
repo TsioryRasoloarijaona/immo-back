@@ -52,6 +52,7 @@ public enum PorteeCleApi {
 
     /** Connecteur MCP décomptes : lire et contrôler, avec le périmètre projet du compte (FEATURE-mcp-decomptes.md B). */
     DECOMPTES_LIRE(List.of(
+            route(HttpMethod.GET, "/api/projet/referentiels"),
             route(HttpMethod.GET, "/api/projet/decomptes"),
             route(HttpMethod.GET, "/api/projet/decomptes/*"),
             route(HttpMethod.GET, "/api/projet/decomptes/*/controles"),

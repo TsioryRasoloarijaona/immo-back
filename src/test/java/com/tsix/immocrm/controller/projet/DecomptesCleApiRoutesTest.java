@@ -31,7 +31,7 @@ class DecomptesCleApiRoutesTest {
     @ParameterizedTest
     @CsvSource({
             LIRE + ", GET, /decomptes/controles", LIRE + ", GET, /decomptes/{id}/controles",
-            LIRE + ", GET, /decomptes/{id}", LIRE + ", GET, /lots/{id}/decomptes",
+            LIRE + ", GET, /decomptes/{id}", LIRE + ", GET, /lots/{id}/decomptes", LIRE + ", GET, /referentiels",
             ECRIRE + ", POST, /decomptes/{id}/simulation", ECRIRE + ", PUT, /decomptes/{id}",
             ECRIRE + ", POST, /lots/{id}/decomptes"})
     void route_ouverteParSaSeulePortee(String code, String methode, String route) {
@@ -49,7 +49,8 @@ class DecomptesCleApiRoutesTest {
             "PATCH, /decomptes/{id}", "DELETE, /decomptes/{id}", "POST, /decomptes/{id}/facture",
             "POST, /decomptes/{id}/avoir", "GET, /decomptes/export", "GET, /lots/export", "GET, /lots/totaux",
             "GET, /decomptes/{id}/lignes-rechargees", "GET, /decomptes/{id}/controles/x",
-            "POST, /decomptes/{id}/simulation/x", "POST, /decomptes"})
+            "POST, /decomptes/{id}/simulation/x", "POST, /decomptes", "POST, /referentiels", "GET, /referentiels/x",
+            "GET, /config/referentiels"})
     void route_fermeeAuxDeuxPortees(String methode, String route) {
         Set<PorteeCleApi> deux = EnumSet.of(portee(LIRE), portee(ECRIRE));
 
